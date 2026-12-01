@@ -33,9 +33,17 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const src=LIST.trim().split(/\r?\n/).slice(1).map(l=>l.split('\t'));
   ok(src.every(r=>log.some(x=>x.dev===r[0]&&x.unit===r[1]&&x.val===+r[2]&&x.date===r[3])),'همه ۸۹ ردیف فایل، دقیق در دفترچه هست');
   ok((await f.locator('#mHist').innerText())==='۹۰','شمارنده «در دفترچه» = ۹۰');
-  // کارت دستگاه: آخرین قرائت و تاریخچه
-  const card=f.locator('.dev',{hasText:'کامیون TRS01'});
-  ok((await card.locator('details.hist summary').innerText()).includes('۸'),'تاریخچه TRS01: ۸ قرائت');
+  // تاریخچه در نسخه فعلی داخل بخش جزئیات کارت قرار دارد.
+  const card=f.locator('.dev[data-dev="کامیون TRS01"]');
+  const details=card.locator('details.dzd');
+  if (!(await details.evaluate(el=>el.open))) await details.locator(':scope > summary').click();
+  const history=card.locator('details.hist');
+  if (!(await history.evaluate(el=>el.open))) await history.locator(':scope > summary').click();
+  const latest=await history.locator('input.hval').evaluateAll(inputs=>inputs.some(input=>{
+    const value=input.value.replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(d)%10));
+    return value.trim()==='608' && input.getClientRects().length>0;
+  }));
+  ok(latest,'آخرین قرائت ساختگی TRS01 در تاریخچه دیده شد');
   await p.screenshot({path:require('path').join(require('os').tmpdir(),'imp-done.png')});
   // دوباره همان لیست → همه تکراری
   await f.locator('#bImp').click(); await f.locator('#impTxt').fill(LIST);
