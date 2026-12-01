@@ -28,7 +28,6 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await q.click('#shBtn'); await q.waitForFunction(()=>window.__sent,null,{timeout:10000}).catch(()=>{});
     const sent=await q.evaluate(()=>window.__sent);
     ok(sent&&sent.length>=1&&sent[0].t==='image/png'&&sent[0].s>5000,kind+': عکس ساخته و به اشتراک داده شد '+JSON.stringify(sent));
-    if(kind==='خارجی'){ const b64=await q.evaluate(async()=>{ const f=window.__shFiles[0]; const r=new FileReader(); return await new Promise(res=>{ r.onload=()=>res(r.result); r.readAsDataURL(f); }); }); fs.writeFileSync('/tmp/claude-0/sheet_out.png',Buffer.from(b64.split(',')[1],'base64')); }
     await q.close();
   }
   ok(errs.length===0,'بدون خطا '+errs.join('|'));

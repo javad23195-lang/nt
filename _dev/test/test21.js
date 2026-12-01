@@ -6,7 +6,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
   const web=http.createServer((q,r)=>{ r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); r.end(HTML); }); await new Promise(r=>web.listen(0,r));
   const br=await chromium.launch({executablePath:process.env.CHROMIUM||undefined});
-  const c=await br.newContext({locale:'fa-IR',viewport:{width:1280,height:800}}); await c.grantPermissions(['clipboard-read','clipboard-write'],{origin:`http://localhost:${web.address().port}`}).catch(()=>{});
+  const c=await br.newContext({locale:'fa-IR',viewport:{width:1280,height:800},reducedMotion:'reduce'}); await c.grantPermissions(['clipboard-read','clipboard-write'],{origin:`http://localhost:${web.address().port}`}).catch(()=>{});
   const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(String(e)));
   await p.goto(`http://localhost:${web.address().port}/nt/s.html`); await p.waitForFunction(()=>window.ntSync&&window.ntNav,null,{timeout:15000});
   await p.addStyleTag({content:'.sydlg,.sybd{display:none!important}'});
@@ -19,7 +19,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   ok(await q('d=>d.querySelectorAll(".rw").length')===2 && await q('d=>getComputedStyle(d.querySelector(".app")).display')==='grid','عرض کامپیوتر: لیست دو ردیفی و دو ستون');
   ok(await q('d=>d.querySelector(".pane h2").textContent')==='کامیون TRS02' || /TRS02/.test(await q('d=>d.querySelector(".pane h2").textContent')),'کار اول انتخاب شد و برگه‌اش کنار لیست است');
   ok(await q('d=>d.querySelectorAll(".rw")[0].querySelectorAll(".rb i.d").length')===1,'نوار پیشرفت: یک مرحله سبز (فاکتور رسید)');
-  const side=await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs .tab')].filter(x=>!x.hidden).map(x=>x.getBoundingClientRect()); const tb=document.querySelector('.topbar').getBoundingClientRect();
+  const side=await p.evaluate(()=>{ const t=[...document.querySelectorAll('.tabs .tab')].filter(x=>!x.hidden && x.getClientRects().length).map(x=>x.getBoundingClientRect()); const tb=document.querySelector('.topbar').getBoundingClientRect();
     return {col:new Set(t.map(r=>Math.round(r.right))).size, w:Math.round(tb.width), right:Math.round(tb.right), vw:innerWidth, stage:Math.round(document.getElementById('stage').getBoundingClientRect().width)}; });
   ok(side.col===1 && side.w<260 && side.right===side.vw && side.stage>=side.vw-side.w-2,'کامپیوتر: همه زبانه‌ها در منوی کناری سمت راست ('+JSON.stringify(side)+')');
   await q('d=>d.querySelectorAll(".rw")[1].click()'); await sleep(200);
