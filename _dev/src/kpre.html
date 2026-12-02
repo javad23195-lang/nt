@@ -299,6 +299,10 @@ function markPicks(){
       c.classList.toggle('pick',chosen);
       c.setAttribute('aria-pressed',String(chosen));
     });
+    if(!pending.length&&groups.size){
+      const message=el.querySelector('[data-am]');
+      if(message) message.textContent='';
+    }
     summary.innerHTML='<b>خلاصه خرید به تفکیک فروشنده</b>'+
       (groups.size?'<ul>'+[...groups.values()].map(g=>`<li><b>${esc(g.supplier)}</b>: ${esc(g.items.join('، '))}، ${esc(faN(g.total))} ریال</li>`).join('')+'</ul>':'')+
       (pending.length?`<p><b>${fa(pending.length)} قلم در انتظار تصمیم:</b> ${esc(pending.join('، '))}</p>`:'')+
