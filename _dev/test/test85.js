@@ -44,6 +44,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   ok(await f.evaluate(()=>[...document.querySelectorAll('#nRows .nr input')].every(i=>!i.value) && !document.getElementById('nSup').value),'فرم پاک شد');
 
   console.log('۲) مقایسه: عدد کامل به ریال، سربرگ فروشنده');
+  await f.click('.quote-more > summary');
   let T=await f.evaluate(()=>document.querySelector('.iq .bd').innerText);
   ok(/۱,۲۰۰,۰۰۰/.test(T) && /قیمت واحد: ۳۰۰,۰۰۰/.test(T) && !/ م\b|\d م/.test(T.replace(/[^\S\n]+/g,' ')) && /مقایسه قیمت‌ها به ریال/.test(T),'خانه: قیمت کل کامل و قیمت واحد؛ بی «م»');
   ok(await f.evaluate(()=>document.querySelector('.iq .sups').innerText.trim()==='فروشنده نمونه' && !document.querySelector('.iq .ch')),'سربرگ ستون: نام فروشنده (یک بار)');
@@ -58,6 +59,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await f.click('.qt [data-addq]'); await sleep(500);
   A=await LSg(p,'nt_kpre_v1'); const Q2=A[0].quotes[1];
   ok(Q2.lt[A[0].items[0].id]===1000000 && Q2.prices[A[0].items[0].id]===250000 && Q2.lt[A[0].items[1].id]===500000,'دوم: قیمت کل ذخیره، واحد = کل ÷ تعداد');
+  await f.click('.quote-more > summary');
   T=await f.evaluate(()=>document.querySelector('.iq .bd .lg').innerText);
   ok(/۱,۵۰۰,۰۰۰/.test(T),'ارزان‌ترین ترکیب: '+T);
 
@@ -71,6 +73,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   A=await LSg(p,'nt_kpre_v1'); const Qe=A[0].quotes.find(x=>x.id===Q.id);
   ok(A[0].quotes.length===2 && A[0].quotes[0].id===Q.id && Qe.lt[A[0].items[0].id]===900000 && Qe.prices[A[0].items[0].id]===225000 && Qe.lt[A[0].items[1].id]===400000 && Qe.sup==='فروشنده نمونه' && Qe.ed,'ذخیره تغییر: همان پیش‌فاکتور عوض شد (تازه اضافه نشد)');
   ok(await f.evaluate(()=>{ const q=document.querySelector('[data-qf]'); return !q.classList.contains('edit') && q.querySelector('[data-addq]').textContent==='ذخیره پیش‌فاکتور'; }),'بعد از ذخیره: فرم به حالت افزودن برگشت');
+  await f.click('.quote-more > summary');
   ok(/۱,۳۰۰,۰۰۰/.test(await f.evaluate(()=>document.querySelector('.iq .bd .lg').innerText)),'ترکیب تازه: ۱٬۳۰۰٬۰۰۰');
   await f.click('[data-qe="'+Q.id+'"]'); await sleep(200); await f.click('.qt [data-qx]'); await sleep(200);
   ok(await f.evaluate(()=>!document.querySelector('[data-qf].edit')),'لغو ویرایش');

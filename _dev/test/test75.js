@@ -90,6 +90,7 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   const best=await f.evaluate(()=>[...document.querySelectorAll('.cl.best')].map(t=>t.querySelector('b').textContent));
   ok(best.length===2 && /۹۰,۰۰۰/.test(best[0]) && /۵۰,۰۰۰/.test(best[1]),'مقایسه: ارزان‌ترین هر قلم سبز (قیمت کل کامل، ریال) — '+best.join(' | '));
   ok(P[0].quotes[1].lt[P[0].items[0].id]===90000 && P[0].quotes[1].prices[P[0].items[0].id]===9000,'قیمت کل ذخیره شد؛ قیمت واحد = کل ÷ تعداد');
+  await f.click('.quote-more > summary');
   ok(/ارزان‌ترین ترکیب/.test(await f.evaluate(()=>document.querySelector('.iq .bd').innerText)) && /۱۴۰,۰۰۰/.test(await f.evaluate(()=>document.querySelector('.iq .bd .lg').innerText)),'ترکیب بهترین: ۱۴۰٬۰۰۰');
   await f.click('[data-fv]'); await sleep(300);
   ok(await f.evaluate(()=>!document.getElementById('fv').hidden),'دیدن پیوست عکس'); await f.click('#fvX');
@@ -114,6 +115,7 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   await f.click('.cl.best[data-it] >> nth=0');
   await f.click('[data-apok]');
   ok((await LSg(p,'nt_kpre_v1'))[0].st==='wait','با یک قلم بلاتکلیف، تأیید ذخیره نشد');
+  await f.click('.review-actions > summary');
   await f.click('[data-apmix]'); await sleep(100);
   ok(await f.evaluate(()=>document.querySelectorAll('.cl.pick').length===2),'«هر قلم ارزان‌ترین»: دو خانه انتخاب شد');
   await f.click('[data-apok]'); await sleep(400);

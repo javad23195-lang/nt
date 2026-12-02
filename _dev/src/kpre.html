@@ -13,6 +13,22 @@
 .iq .ap-summary{margin:12px 0;padding:12px;border:1px solid #DAD5CC;border-radius:12px}
 .iq .ap-summary ul{margin:6px 0;padding-inline-start:22px}
 .iq .quote-entry{margin:12px 0}
+.iq .quote-entry>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--nv);border-radius:12px;background:var(--nv);color:white;cursor:pointer}
+.iq .quote-entry>summary::after{content:"＋";font-size:1.15rem;line-height:1}
+.iq .quote-entry[open]>summary::after{content:"−"}
+.iq .quote-entry .qt{margin-top:8px}
+.iq .review-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px;margin:12px 0 4px}
+.iq .review-head .hint{margin:0}
+.iq .cells .cl{padding:9px 6px;gap:3px}
+.iq .cl .price-total{font-weight:600}
+.iq .cl .price-total b{font-size:inherit;font-weight:800}
+.iq .item-choice [data-choice]{font-size:.87rem;font-weight:700}
+.iq .review-actions{margin-top:10px}
+.iq .review-actions>summary,.iq .quote-more>summary{cursor:pointer;font-weight:700;padding:8px 0}
+.iq .ap-summary p{margin:6px 0 0}
+.iq .ap-summary li{padding-block:3px}
+.iq .quote-entry .row2{align-items:start}
+
 
 .iq{background:#fff;border:1px solid var(--rule);border-radius:18px;margin-top:14px;overflow:hidden}
 .iq>button.h{display:flex;align-items:flex-start;gap:10px;width:100%;padding:18px 16px 4px;border:0;background:none;text-align:start;color:var(--ink)}
@@ -192,21 +208,21 @@ function best(iq){ const per={}, tot={}; iq.items.forEach(it=>{ let b=null; iq.q
 function cmpHTML(iq){ if(!iq.quotes.length) return '<div class="empty">هنوز پیش‌فاکتوری اضافه نشده است.</div>';
   const B=best(iq), dec=iq.dec||{}, n=iq.quotes.length, cols=`grid-template-columns:repeat(${Math.min(n,3)},1fr)`;
   const picked=(it,q)=>iq.st==='ok' && (dec.mode==='sup'?dec.sup===q.id:(dec.per&&dec.per[it.id]===q.id));
-  return `<p class="hint" style="margin:6px 0 0">مقایسه قیمت‌ها به ریال؛ قیمت واحد و جمع تعداد درخواستی</p>`+iq.items.map(it=>`<div class="ib"><div class="ih"><b>${esc(it.t)}</b>${it.q?`<span>${fa(it.q)} ${esc(it.u||'')}</span>`:''}</div><div class="cells" style="${cols}">${iq.quotes.map(q=>{ const v=lineTot(it,q), bs=B.per[it.id]&&B.per[it.id].q===q.id;
+  return `<div class="review-head"><b>مقایسه قیمت‌ها به ریال</b><span class="hint">${iq.st==='wait'&&AP?'برای انتخاب فروشنده، روی قیمت همان قلم بزنید.':'قیمت واحد و جمع هر قلم'}</span></div>`+iq.items.map(it=>`<div class="ib"><div class="ih"><b>${esc(it.t)}</b>${it.q?`<span>${fa(it.q)} ${esc(it.u||'')}</span>`:''}</div><div class="cells" style="${cols}">${iq.quotes.map(q=>{ const v=lineTot(it,q), bs=B.per[it.id]&&B.per[it.id].q===q.id;
       return v==null?`<span class="cl na"><b>قیمت نداده</b><small>${esc(q.sup)}</small></span>`
-        :`<button type="button" class="cl${bs?' best':''}${picked(it,q)?' pick':''}" data-it="${esc(it.id)}" data-q="${esc(q.id)}" title="${esc(q.sup)}: ${esc(faN(v))} ریال"><small>${esc(q.sup)}${bs?' · ارزان‌ترین':''}</small><b>${esc(faN(v))}</b><small>جمع قلم</small>${(+it.q)>0?`<small class="uq">قیمت واحد: ${esc(faN(v/(+it.q)))}</small>`:''}</button>`; }).join('')}</div>${iq.st==='wait'&&AP?`<div class="item-choice"><span data-choice="${esc(it.id)}"></span><button type="button" class="btn s" data-skip="${esc(it.id)}" aria-pressed="false">فعلاً خرید نشود</button></div>`:''}</div>`).join('')
-    +`<div class="tots"><p class="hint" style="margin:0 0 4px">جمع هر فروشنده (ریال)</p><div class="cells" style="${cols}">${iq.quotes.map(q=>`<span class="cl"><b>${esc(faN(B.tot[q.id].s))}</b><small class="uq">${esc(q.sup)}</small><small>${B.tot[q.id].full?'همه اقلام':fa(B.tot[q.id].n)+' از '+fa(iq.items.length)+' قلم'}</small></span>`).join('')}</div></div>
-    <p class="lg">ارزان‌ترین ترکیب اقلام قیمت‌دار: ${mixText(iq,B)}؛ جمع <b>${esc(faN(B.mix))}</b> ریال</p>`; }
+        :`<button type="button" class="cl${bs?' best':''}${picked(it,q)?' pick':''}" data-it="${esc(it.id)}" data-q="${esc(q.id)}" title="${esc(q.sup)}: ${esc(faN(v))} ریال"><small>${esc(q.sup)}${bs?' · ارزان‌ترین':''}</small>${(+it.q)>0?`<b>${esc(faN(v))}</b><small class="price-total">جمع قلم</small><small class="uq">قیمت واحد: ${esc(faN(v/(+it.q)))}</small>`:`<b>${esc(faN(v))}</b><small class="uq">جمع قلم</small>`}</button>`; }).join('')}</div>${iq.st==='wait'&&AP?`<div class="item-choice"><span data-choice="${esc(it.id)}"></span><button type="button" class="btn s" data-skip="${esc(it.id)}" aria-pressed="false">فعلاً خرید نشود</button></div>`:''}</div>`).join('')
+    +`<details class="quote-more"><summary>جمع و پوشش پیشنهادها</summary><div class="tots"><p class="hint" style="margin:0 0 4px">جمع هر فروشنده (ریال)</p><div class="cells" style="${cols}">${iq.quotes.map(q=>`<span class="cl"><b>${esc(faN(B.tot[q.id].s))}</b><small class="uq">${esc(q.sup)}</small><small>${B.tot[q.id].full?'همه اقلام':fa(B.tot[q.id].n)+' از '+fa(iq.items.length)+' قلم'}</small></span>`).join('')}</div></div>
+    <p class="lg">ارزان‌ترین ترکیب اقلام قیمت‌دار: ${mixText(iq,B)}؛ جمع <b>${esc(faN(B.mix))}</b> ریال</p></details>`; }
 /** «برنج و چای از فروشگاه ب؛ روغن از فروشگاه الف» */
 function mixText(iq,B){ const g=new Map(); iq.items.forEach(it=>{ const b=B.per[it.id]; if(!b) return; if(!g.has(b.q)) g.set(b.q,[]); g.get(b.q).push(it.t); });
   return [...g.entries()].map(([qid,L])=>{ const n=L.length>3?L.slice(0,3).join('، ')+' و '+fa(L.length-3)+' قلم دیگر':(L.length>1?L.slice(0,-1).join('، ')+' و '+L[L.length-1]:L[0]); return esc(n)+' از '+esc((iq.quotes.find(q=>q.id===qid)||{}).sup||''); }).join('؛ ')||'—'; }
-function quoteForm(iq){ return `<div class="qt w-only" data-qf="${esc(iq.id)}"><b data-qh>مشخصات پیش‌فاکتور دریافتی</b>
+function quoteForm(iq){ return `<div class="qt w-only" data-qf="${esc(iq.id)}"><b data-qh class="quote-heading">مشخصات سند</b>
     <div class="row2"><div><label class="f">فروشنده</label><input class="in" data-k="sup" maxlength="80" list="supL" autocomplete="off"></div><div><label class="f">تاریخ</label><input class="in mono dt" data-k="date" value="${esc(TODAY)}" inputmode="numeric"></div></div>
     <label class="f">قیمت کل هر قلم به ریال (خالی = قیمت نداده)</label><p class="hint" style="margin-top:2px">قیمت واحد را سامانه حساب می‌کند.</p>
     <div class="th"><span>عنوان کالا</span><span>تعداد</span><span>قیمت کل (ریال)</span></div>
     ${iq.items.map(it=>`<div class="pr"><span>${esc(it.t)}</span><i>${it.q?fa(it.q)+' '+esc(it.u||''):'—'}</i><input class="in mono mny" data-it="${esc(it.id)}" data-q="${esc(String((+it.q)||1))}" inputmode="numeric" autocomplete="off" aria-label="قیمت کل ${esc(it.t)} به ریال"><div class="mw" aria-live="polite"></div></div>`).join('')}
     <label class="f">پیوست: عکس یا PDF پیش‌فاکتور (اختیاری)</label><input class="in" type="file" data-k="file" accept="image/*,application/pdf" style="padding-top:10px">
-    <label class="f">توضیح</label><input class="in" data-k="note" maxlength="120" autocomplete="off">
+    <details class="quote-more"><summary>افزودن توضیح</summary><label class="f">توضیح</label><input class="in" data-k="note" maxlength="120" autocomplete="off"></details>
     <button type="button" class="btn p w" data-addq="${esc(iq.id)}">ذخیره پیش‌فاکتور</button><button type="button" class="btn s w" data-qx hidden style="margin-top:8px">لغو ویرایش</button><div class="msg" data-qm="${esc(iq.id)}"></div></div>`; }
 function decHTML(iq){ const dec=iq.dec||{};
   if(iq.st==='ok'){ const q=id=>(iq.quotes.find(x=>x.id===id)||{}).sup||'?';
@@ -214,12 +230,12 @@ function decHTML(iq){ const dec=iq.dec||{};
     return `<div class="dec"><h3>تایید شد — ${esc(dec.by||'')} ${fa(dec.at||'')}</h3>${lines.join('<br>')}${dec.note?`<div class="hint">${esc(dec.note)}</div>`:''}
       ${AG!=='th'&&canW&&canWT('خرید هفتگی')&&!iq.inList?`<button type="button" class="btn s g" data-tolist="${esc(iq.id)}" style="margin-top:8px">افزودن به لیست خرید هفتگی</button>`:(iq.inList?'<div class="hint">به لیست خرید هفتگی اضافه شد.</div>':'')}</div>`; }
   if(iq.st==='no') return `<div class="dec"><h3>رد شد — ${esc(dec.by||'')} ${fa(dec.at||'')}</h3>${dec.note?esc(dec.note):''}</div>`;
-  if(iq.st==='wait' && AP && iq.quotes.length) return `<div class="dec"><h3>تصمیم مدیر</h3><p class="hint">یک فروشنده برای همه اقلام، یا روی خانه قیمت هر قلم بزنید تا فروشنده همان قلم انتخاب شود.</p>
-      <div class="chips">${iq.quotes.map(q=>`<button type="button" class="cp sm" data-apsup="${esc(q.id)}">اقلام قیمت‌دار از ${esc(q.sup)}</button>`).join('')}</div>
-      <div class="chips"><button type="button" class="cp sm" data-apmix="1">هر قلم ارزان‌ترین</button></div>
+  if(iq.st==='wait' && AP && iq.quotes.length) return `<div class="dec"><h3>بررسی نهایی خرید</h3>
+      <details class="review-actions"><summary>انتخاب گروهی اقلام</summary><div class="chips">${iq.quotes.map(q=>`<button type="button" class="cp sm" data-apsup="${esc(q.id)}">اقلام قیمت‌دار از ${esc(q.sup)}</button>`).join('')}</div>
+      <div class="chips"><button type="button" class="cp sm" data-apmix="1">هر قلم ارزان‌ترین</button></div></details>
       <div class="ap-summary" data-ap-summary aria-live="polite"></div>
       <input class="in" data-apnote placeholder="توضیح (اختیاری)" maxlength="120" style="margin-top:8px">
-      <div class="row2" style="margin-top:8px"><button type="button" class="btn g" data-apok="${esc(iq.id)}">تایید انتخاب</button><button type="button" class="btn d" data-apno="${esc(iq.id)}">رد استعلام</button></div><div class="msg" data-am="${esc(iq.id)}"></div></div>`;
+      <div class="row2" style="margin-top:8px"><button type="button" class="btn g" data-apok="${esc(iq.id)}">تأیید نهایی خرید</button><button type="button" class="btn d" data-apno="${esc(iq.id)}">رد استعلام</button></div><div class="msg" data-am="${esc(iq.id)}"></div></div>`;
   if(iq.st==='wait') return '<div class="dec"><h3>منتظر تایید مدیر</h3><div class="hint">مهندس تایید‌کننده در همین صفحه تصمیم می‌گیرد.</div></div>';
   return canW?`<button type="button" class="btn p w" data-send="${esc(iq.id)}" ${iq.quotes.length?'':'disabled'}>فرستادن برای تایید مدیر</button>`:''; }
 /** پیش‌نویس: تعداد و واحد هر قلم قابل تغییر است؛ حذف قلم */
@@ -269,7 +285,7 @@ function markPicks(){
     const rows=choices(iq), lookup=new Map(rows.map(r=>[r.it.id,r]));
     const groups=new Map(), skipped=[], pending=[];
     for(const {it,q,total,skip} of rows){
-      el.querySelector(`[data-choice="${CSS.escape(it.id)}"]`).textContent=q?'انتخاب: '+q.sup:skip?'فعلاً خرید نشود':'در انتظار انتخاب';
+      el.querySelector(`[data-choice="${CSS.escape(it.id)}"]`).textContent=q?'خرید از '+q.sup:skip?'خرید به تعویق افتاد':'فروشنده انتخاب نشده';
       el.querySelector(`[data-skip="${CSS.escape(it.id)}"]`).setAttribute('aria-pressed',String(skip));
       if(q){
         if(!groups.has(q.id)) groups.set(q.id,{supplier:q.sup,total:0,items:[]});
@@ -285,7 +301,7 @@ function markPicks(){
     });
     summary.innerHTML='<b>خلاصه خرید به تفکیک فروشنده</b>'+
       (groups.size?'<ul>'+[...groups.values()].map(g=>`<li><b>${esc(g.supplier)}</b>: ${esc(g.items.join('، '))}، ${esc(faN(g.total))} ریال</li>`).join('')+'</ul>':'')+
-      (pending.length?`<p>در انتظار تصمیم: ${esc(pending.join('، '))}</p>`:'')+
+      (pending.length?`<p><b>${fa(pending.length)} قلم در انتظار تصمیم:</b> ${esc(pending.join('، '))}</p>`:'')+
       (skipped.length?`<p>فعلاً خرید نشود: ${esc(skipped.join('، '))}</p>`:'');
   }
 }
