@@ -87,7 +87,7 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   await addQ('فروشنده نمونه دو','90000','70000');
   P=await LSg(p,'nt_kpre_v1'); const FL=await LSg(p,'nt_kpre_files_v1');
   ok(P[0].quotes.length===2 && P[0].quotes[0].fid && FL[P[0].quotes[0].fid] && /^image\//.test(FL[P[0].quotes[0].fid].t),'دو پیش‌فاکتور؛ عکس فشرده در اطلاعات همگام');
-  const best=await f.evaluate(()=>[...document.querySelectorAll('.cl.best')].map(t=>t.innerText.split('\n')[0]));
+  const best=await f.evaluate(()=>[...document.querySelectorAll('.cl.best')].map(t=>t.querySelector('b').textContent));
   ok(best.length===2 && /۹۰,۰۰۰/.test(best[0]) && /۵۰,۰۰۰/.test(best[1]),'مقایسه: ارزان‌ترین هر قلم سبز (قیمت کل کامل، ریال) — '+best.join(' | '));
   ok(P[0].quotes[1].lt[P[0].items[0].id]===90000 && P[0].quotes[1].prices[P[0].items[0].id]===9000,'قیمت کل ذخیره شد؛ قیمت واحد = کل ÷ تعداد');
   ok(/ارزان‌ترین ترکیب/.test(await f.evaluate(()=>document.querySelector('.iq .bd').innerText)) && /۱۴۰,۰۰۰/.test(await f.evaluate(()=>document.querySelector('.iq .bd .lg').innerText)),'ترکیب بهترین: ۱۴۰٬۰۰۰');
@@ -110,7 +110,10 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور');
   if(!(await f.$('.iq .bd'))){ await f.click('.iq > button.h'); await sleep(200); }
   await f.click('[data-apok]'); await sleep(200);
-  ok(/اول یک فروشنده/.test(await f.evaluate(()=>document.querySelector('[data-am]').textContent)),'تایید بدون انتخاب: پیام');
+  ok(/برای هر قلم فروشنده انتخاب کنید/.test(await f.evaluate(()=>document.querySelector('[data-am]').textContent)),'تایید بدون انتخاب: پیام');
+  await f.click('.cl.best[data-it] >> nth=0');
+  await f.click('[data-apok]');
+  ok((await LSg(p,'nt_kpre_v1'))[0].st==='wait','با یک قلم بلاتکلیف، تأیید ذخیره نشد');
   await f.click('[data-apmix]'); await sleep(100);
   ok(await f.evaluate(()=>document.querySelectorAll('.cl.pick').length===2),'«هر قلم ارزان‌ترین»: دو خانه انتخاب شد');
   await f.click('[data-apok]'); await sleep(400);
@@ -181,6 +184,7 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   ok(await f.evaluate(()=>!window.__x && !document.querySelector('#bList img') && !document.querySelector('#bList .why b')),'متن فایل باکس پاک‌سازی و بی‌خطر نمایش داده شد');
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور');
   await f.click('#seg [data-p="new"]'); await f.evaluate(()=>document.getElementById('nPasteW').open=true); await f.fill('#nI','<svg onload=window.__y=1>'); await f.click('#nSave'); await sleep(300);
+  await f.click('.quote-entry > summary');
   await f.fill('.qt [data-k=sup]','<img src=x onerror=window.__y=1>'); await f.fill('.qt [data-it]','1'); await f.click('.qt [data-addq]'); await sleep(400);
   ok(await f.evaluate(()=>!window.__y && !document.querySelector('.ib img, .ib svg')),'نام قلم و فروشنده بی‌خطر');
   ok(!errs.length,'بدون خطای صفحه '+errs.join(' | ').slice(0,300)); await c.close();
