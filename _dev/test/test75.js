@@ -166,6 +166,9 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   Q=await LSg(p,'nt_kpre_v1');
   ok(Q[0].items[0].u==='کارتن' && Q[0].items[0].q===6,'واحد و تعداد عوض شد');
   await f.click('#seg [data-p="new"]'); await sleep(200);
+  await f.fill('#nRows [data-n=t] >> nth=0','قلم دستی آزمایشی');
+  await f.check('[name=nSource][value=box]');
+  ok(await f.evaluate(()=>document.getElementById('nManual').hidden),'مسیر باکس، ورود دستی را می‌بندد');
   ok(await f.evaluate(()=>!document.getElementById('nBoxW').hidden && document.querySelectorAll('#nBox [data-nb]').length===1),'«افزودن از باکس»: فقط قلم آزاد (سه) نشان داده می‌شود');
   await f.evaluate(()=>{ document.getElementById('nBoxW').open=true; }); await f.check('#nBox [data-nb]'); await f.click('#nSave'); await sleep(400);
   Q=await LSg(p,'nt_kpre_v1');

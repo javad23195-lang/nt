@@ -13,6 +13,13 @@
 .iq .ap-summary{margin:12px 0;padding:12px;border:1px solid #DAD5CC;border-radius:12px}
 .iq .ap-summary ul{margin:6px 0;padding-inline-start:22px}
 .iq .quote-entry{margin:12px 0}
+.source-choice{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;border:0}
+.source-choice legend{margin-bottom:6px;font-weight:800}
+.source-choice label{display:flex;align-items:center;gap:7px;min-height:44px;padding:6px 12px;border:1px solid var(--rule);border-radius:10px;cursor:pointer}
+.source-choice label[hidden]{display:none}
+.source-choice label:has(input:checked){border-color:var(--nv);background:var(--soft)}
+.source-choice input{accent-color:var(--nv)}
+
 .iq .quote-entry>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--nv);border-radius:12px;background:var(--nv);color:white;cursor:pointer}
 .iq .quote-entry>summary::after{content:"＋";font-size:1.15rem;line-height:1}
 .iq .quote-entry[open]>summary::after{content:"−"}
@@ -127,14 +134,20 @@ details.ed summary{min-height:48px;display:flex;align-items:center;font-weight:9
   <div class="card w-only">
     <label class="f" for="nT" style="margin-top:0">عنوان استعلام</label>
     <input class="in fill" id="nT" maxlength="80" autocomplete="off" placeholder="مثلاً: مواد غذایی آبان">
-    <details id="nBoxW" class="bxw" hidden><summary><span id="nBoxI"></span><span class="t">از باکس سندپرداز</span><small id="nBoxN"></small><span class="cv" id="nBoxC"></span></summary>
+    <fieldset class="source-choice"><legend>منبع اقلام</legend>
+      <label><input type="radio" name="nSource" value="manual" checked> ورود دستی اقلام</label>
+      <label id="nBoxChoice" hidden><input type="radio" name="nSource" value="box"> از باکس مأمور</label>
+    </fieldset>
+    <details id="nBoxW" class="bxw" hidden open><summary><span id="nBoxI"></span><span class="t">اقلام باز باکس مأمور</span><small id="nBoxN"></small><span class="cv" id="nBoxC"></span></summary>
       <div class="bd2"><div style="padding:10px 14px 4px"><input class="in" id="nBoxQ" placeholder="جستجو در اقلام باز باکس" autocomplete="off" style="margin:0"></div><div id="nBox"></div></div></details>
-    <label class="f">ورود دستی اقلام</label><p class="hint" style="margin-top:2px">قیمت کل هر قلم را بنویسید (اختیاری)؛ قیمت واحد را سامانه حساب می‌کند.</p>
+    <div id="nManual">
+    <label class="f">اقلام استعلام</label><p class="hint" style="margin-top:2px">قیمت کل هر قلم را بنویسید (اختیاری)؛ قیمت واحد را سامانه حساب می‌کند.</p>
     <div class="nrs"><div class="th"><span>عنوان کالا</span><span>تعداد</span><span>واحد</span><span></span></div><div id="nRows"></div></div>
     <button type="button" class="btn s" id="nAdd" style="margin-top:8px">+ ردیف دیگر</button>
     <label class="f" for="nSup">فروشنده (اگر قیمت نوشتید)</label><input class="in fill" id="nSup" maxlength="80" list="supL" autocomplete="off">
     <details class="ed" id="nPasteW"><summary>چسباندن فهرست چندخطی</summary><p class="hint" style="margin-top:2px">هر خط یک قلم؛ تعداد و واحد بعد از نام</p>
     <textarea class="in fill" id="nI" rows="4" placeholder="برنج ۱۰ کیسه&#10;روغن ۵ حلب&#10;رب گوجه ۲۰ قوطی"></textarea></details>
+    </div>
     <button type="button" class="btn p w" id="nSave">ساخت استعلام</button>
     <div class="msg" id="nMsg" role="status"></div>
   </div>
@@ -175,10 +188,12 @@ $('nI').addEventListener('change',()=>{ const L=String($('nI').value).split(/\r?
 nReset();
 /** «برنج ۱۰ کیسه» → {t:'برنج',q:10,u:'کیسه'} */
 function parseLine(l){ l=clean(l,120); const m=/^(.*?)[\s\-:]+([\d۰-۹٠-٩.,/]+)\s*([^\d\s]*)$/.exec(l); if(m && m[1].trim()) return {t:m[1].trim(),q:+lat(m[2]).replace(/,/g,'')||'',u:clean(m[3],15)}; return {t:l,q:'',u:''}; }
-$('nSave').addEventListener('click',()=>{ const T=clean($('nT').value,80)||('استعلام '+fa(TODAY)), L=String($('nI').value).split(/\r?\n/).map(parseLine).filter(x=>x.t);
-  const R=[...$('nRows').children].map(r=>{ const v=k=>r.querySelector(`[data-n=${k}]`).value; return {t:clean(v('t'),120),q:parseAmt(v('q'))||'',u:clean(v('u'),15),p:parseAmt(v('p'))}; }).filter(x=>x.t);
-  const BX=freeBox().filter(x=>nSel.has(x.id)).map(x=>({t:clean(x.name,120),q:parseAmt(x.qty)??'',u:clean(x.unit,15),code:clean(x.code,30),bx:x.id}));
-  if(!L.length && !BX.length && !R.length){ say('nMsg','اقلام را بنویسید یا از باکس انتخاب کنید','bad'); return; }
+const source=()=>document.querySelector('[name=nSource]:checked').value;
+document.querySelectorAll('[name=nSource]').forEach(input=>input.addEventListener('change',()=>{ say('nMsg',''); drawNBox(); }));
+$('nSave').addEventListener('click',()=>{ const fromBox=source()==='box'; const T=clean($('nT').value,80)||('استعلام '+fa(TODAY)), L=fromBox?[]:String($('nI').value).split(/\r?\n/).map(parseLine).filter(x=>x.t);
+  const R=(fromBox?[]:[...$('nRows').children]).map(r=>{ const v=k=>r.querySelector(`[data-n=${k}]`).value; return {t:clean(v('t'),120),q:parseAmt(v('q'))||'',u:clean(v('u'),15),p:parseAmt(v('p'))}; }).filter(x=>x.t);
+  const BX=(fromBox?freeBox():[]).filter(x=>nSel.has(x.id)).map(x=>({t:clean(x.name,120),q:parseAmt(x.qty)??'',u:clean(x.unit,15),code:clean(x.code,30),bx:x.id}));
+  if(!L.length && !BX.length && !R.length){ say('nMsg',fromBox?'حداقل یک قلم از باکس انتخاب کنید':'حداقل یک قلم وارد کنید','bad'); return; }
   const priced=R.filter(x=>x.p), sup=clean($('nSup').value,80);
   if(priced.length && !sup){ say('nMsg','قیمت نوشتید؛ نام فروشنده را هم بنویسید','bad'); $('nSup').focus(); return; }
   const items=BX.concat(R,L).slice(0,60).map(x=>{ const o=Object.assign({id:uid('i')},x); delete o.p; o._p=x.p; return o; });
@@ -190,7 +205,11 @@ $('nSave').addEventListener('click',()=>{ const T=clean($('nT').value,80)||('ا�
 const nSel=new Set();
 function freeBox(){ if(!canSeeT('باکس سندپرداز')) return []; const B=LS(BXK,[]), used=new Set(); all().forEach(iq=>{ if(iq.st!=='no') iq.items.forEach(it=>{ if(it.bx) used.add(it.bx); }); });
   return (Array.isArray(B)?B:[]).filter(x=>x&&x.id&&x.name&&!x.st&&!x.gone&&!used.has(x.id)).sort((a,b)=>(b.imp?1:0)-(a.imp?1:0)); }
-function drawNBox(){ const F=freeBox(), q=norm($('nBoxQ').value).split(' ').filter(Boolean); $('nBoxW').hidden=!F.length||!canW; $('nBoxN').textContent=nSel.size?fa(nSel.size)+' انتخاب':'';
+function drawNBox(){ const F=freeBox(), q=norm($('nBoxQ').value).split(' ').filter(Boolean); const showBox=source()==='box';
+  $('nBoxChoice').hidden=!canW||(!F.length&&!showBox);
+  $('nManual').hidden=showBox;
+  $('nBoxW').hidden=!showBox||!canW;
+  $('nBoxN').textContent=nSel.size?fa(nSel.size)+' انتخاب':'';
   const L=q.length?F.filter(x=>{ const h=norm([x.name,x.code,x.memo].join(' ')); return q.every(w=>h.indexOf(w)>-1); }):F;
   $('nBoxQ').parentElement.hidden=F.length<=6;
   $('nBox').innerHTML=L.slice(0,200).map(x=>`<label class="bxp"><input type="checkbox" data-nb="${esc(x.id)}" ${nSel.has(x.id)?'checked':''}><span class="cbx">${CHK}</span><span class="t"><b>${esc(x.name)}</b><span>${[x.code?'کد '+esc(fa(x.code)):'',esc(fa(x.qty||''))+' '+esc(x.unit||'')].filter(s=>s.trim()).join('، ')}</span></span></label>`).join('')||'<div class="empty">—</div>'; }
