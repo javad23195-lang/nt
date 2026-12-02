@@ -10,6 +10,13 @@ def put(d,t): d['b64']=base64.b64encode(t.encode('utf-8')).decode('ascii')
 def rep(t,a,b):
     assert t.count(a)==1,(a[:60],t.count(a)); return t.replace(a,b)
 d,t=get('برنامه روزانه')
+# Maintenance type and downtime are independent operator inputs.
+t=rep(t,"""      if(f==='kind'){
+        const hh=el.closest('.task').querySelector('[data-f="halt"]');
+        t.halt='بله'; if(hh) hh.value='بله';
+      }
+""","")
+t=rep(t,"t.halt||'خیر', F_V","t.halt||'', F_V")
 t=rep(t,"""  const list=all.slice(0,10).map((k,i)=>`${fa(i+1)}) ${k} — ${fa(db[k].tasks.length)} کار`).join('\\n');
   const ans=prompt('شماره روز را بزنید:\\n\\n'+list);
   if(!ans) return;
