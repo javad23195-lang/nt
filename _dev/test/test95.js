@@ -32,7 +32,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
   const FILE={app:'nt-lists',v:1,docs:{'درخواست خرید':{req:['درخواست‌کننده آزمایشی','<img src=x onerror=window.__z=1>بد'],buy:['مأمور آزمایشی'],apr:['مهندس الف','مهندس ب'],aprn:['مهندس الف','مهندس ب'],aprs:['الف','ب'],items:[{d:'کالای ساختگی "یک"',c:990001,u:'عدد',g:'قطعه',stk:1,min:2}],hack:'x',nokey:[1]},
     'انبار':{items:[{d:'کالای ساختگی یک',c:990001,u:'عدد',m:1,min:2}]},'دفترچه قرائت':{d:[{dev:'لودر ZL50',unit:'ساعت',cur:15000,date:'1405/06/01',cells:[]}]}}};
-  const up=async(p,obj)=>{ await p.evaluate(()=>document.getElementById('ntSyBtn').click()); await sleep(300); await p.setInputFiles('#syLsFile',{name:'nt-lists.json',mimeType:'application/json',buffer:Buffer.from(typeof obj==='string'?obj:JSON.stringify(obj))}); await sleep(500); return p.evaluate(()=>document.getElementById('syMsg').textContent); };
+  const up=async(p,obj)=>{ await p.evaluate(()=>document.getElementById('ntSyBtn').click()); await sleep(300); await p.setInputFiles('#syLsFile',{name:'nt-lists.json',mimeType:'application/json',buffer:Buffer.from(typeof obj==='string'?obj:JSON.stringify(obj))}); return p.waitForFunction(()=>document.getElementById('syMsg').textContent.trim(), null, {polling:'raf',timeout:5000}).then(handle=>handle.jsonValue()); };
 
   console.log('۲) سیستم مدیر: بارگذاری فایل');
   let {c,p,errs}=await run({mode:'w'},{});
