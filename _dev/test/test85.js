@@ -26,6 +26,27 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await go(p,'پیش‌فاکتور'); let f=await frameOf(p,'پیش‌فاکتور');
   await f.click('#seg [data-p="new"]'); await sleep(200);
   ok(await f.evaluate(()=>{ const t=document.querySelector('.nrs .th').textContent; return /عنوان کالا/.test(t)&&/تعداد/.test(t)&&/واحد/.test(t) && document.querySelectorAll('#nRows .nr').length===1; }),'سربرگ ستون‌ها و یک ردیف خالی');
+  await f.evaluate(()=>{
+    localStorage.setItem(BXK,JSON.stringify(Array.from({length:100},(_,i)=>({id:'b'+i,name:'کالا '+i,qty:1}))));
+    drawNBox();
+  });
+  await f.click('#nBoxW summary');
+  for(const width of [1280,390]){
+    await p.setViewportSize({width,height:800});
+    await sleep(300);
+    const row=f.locator('.bxp').nth(65);
+    await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    for(const checked of [true,false]){
+      const before=await row.boundingBox();
+      await row.locator('.cbx').click();
+      await sleep(200);
+      const after=await row.boundingBox();
+      ok(Math.abs(before.y-after.y)<2 && await row.locator('input').isChecked()===checked,
+        'box selection stays in view '+width+' '+checked+' '+Math.round(after.y-before.y));
+    }
+  }
+  await f.evaluate(()=>{localStorage.removeItem(BXK);drawNBox();});
+  await p.setViewportSize({width:390,height:844});
   await f.click('#manual summary'); await f.check('#quick'); await f.click('#nAdd');
   const R=await f.$$('#nRows .nr');
   await f.fill('#nT','استعلام آزمایشی');
