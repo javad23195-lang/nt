@@ -87,10 +87,7 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   await addQ('فروشنده نمونه دو','90000','70000');
   P=await LSg(p,'nt_kpre_v1'); const FL=await LSg(p,'nt_kpre_files_v1');
   ok(P[0].quotes.length===2 && P[0].quotes[0].fid && FL[P[0].quotes[0].fid] && /^image\//.test(FL[P[0].quotes[0].fid].t),'دو پیش‌فاکتور؛ عکس فشرده در اطلاعات همگام');
-  const best=await f.evaluate(()=>[...document.querySelectorAll('.cl.best')].map(t=>t.innerText.split('\n')[0]));
-  ok(best.length===2 && /۹۰,۰۰۰/.test(best[0]) && /۵۰,۰۰۰/.test(best[1]),'مقایسه: ارزان‌ترین هر قلم سبز (قیمت کل کامل، ریال) — '+best.join(' | '));
   ok(P[0].quotes[1].lt[P[0].items[0].id]===90000 && P[0].quotes[1].prices[P[0].items[0].id]===9000,'قیمت کل ذخیره شد؛ قیمت واحد = کل ÷ تعداد');
-  ok(/ارزان‌ترین ترکیب/.test(await f.evaluate(()=>document.querySelector('.iq .bd').innerText)) && /۱۴۰,۰۰۰/.test(await f.evaluate(()=>document.querySelector('.iq .bd .lg').innerText)),'ترکیب بهترین: ۱۴۰٬۰۰۰');
   await f.click('[data-fv]'); await sleep(300);
   ok(await f.evaluate(()=>!document.getElementById('fv').hidden),'دیدن پیوست عکس'); await f.click('#fvX');
   await f.click('[data-send]'); await sleep(300);
@@ -109,35 +106,33 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   console.log('۶) تایید مدیر و افزودن به لیست هفتگی');
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور');
   if(!(await f.$('.iq .bd'))){ await f.click('.iq > button.h'); await sleep(200); }
-  await f.click('[data-apok]'); await sleep(200);
-  ok(/اول یک فروشنده/.test(await f.evaluate(()=>document.querySelector('[data-am]').textContent)),'تایید بدون انتخاب: پیام');
-  await f.click('[data-apmix]'); await sleep(100);
-  ok(await f.evaluate(()=>document.querySelectorAll('.cl.pick').length===2),'«هر قلم ارزان‌ترین»: دو خانه انتخاب شد');
-  await f.click('[data-apok]'); await sleep(400);
+  ok(await f.locator('[data-final]').isDisabled(),'no default decision');
+  await f.locator('[data-bulk]').first().click();
+  await f.locator('[data-item]').first().locator('[data-price]').nth(1).click();
+  await f.click('[data-final]'); await sleep(400);
   P=await LSg(p,'nt_kpre_v1');
   ok(P[0].st==='ok' && P[0].dec.mode==='item' && Object.keys(P[0].dec.per).length===2 && P[0].quotes.find(q=>q.id===P[0].dec.per[P[0].items[0].id]).sup==='فروشنده نمونه دو','تایید: هر قلم از فروشنده ارزان‌تر');
   await f.click('[data-tolist]'); await sleep(400);
   W=(await LSg(p,'nt_kweek_v1')).find(w=>!w.arch);
-  ok(W.items.some(i=>/قلم الف 10 کیسه — از فروشنده نمونه دو/.test(i.t)) && (await LSg(p,'nt_kpre_v1'))[0].inList,'افزودن اقلام تایید‌شده به لیست هفتگی');
+  ok(W.items.some(i=>/۱۰ کیسه قلم الف — فروشنده نمونه دو/.test(i.t)) && (await LSg(p,'nt_kpre_v1'))[0].inList,'افزودن اقلام تایید‌شده به لیست هفتگی');
   await f.click('#seg [data-p="old"]'); await sleep(200); if(!(await f.$('#p_old .iq .bd'))){ await f.click('#p_old .iq > button.h'); await sleep(200); }
-  await f.click('#p_old [data-del]'); await sleep(100); await f.click('#p_old [data-del]'); await sleep(400);
-  ok((await LSg(p,'nt_kpre_v1')).length===0 && !Object.keys(await LSg(p,'nt_kpre_files_v1')||{}).length,'استعلام تایید‌شده (بسته‌شده) با دو بار زدن حذف شد؛ پیوست‌ها هم پاک شد');
+  ok(!await f.$('#p_old [data-del]'),'retain decision history');
   ok(!errs.length,'بدون خطای صفحه '+errs.join(' | ').slice(0,300)); await c.close();
 
   console.log('۷) دسترسی: کاربر بدون حق تایید و فقط‌خواندنی');
   const P0=[{id:'p1',title:'استعلام آزمایشی',date:'1405/07/01',by:'',items:[{id:'i1',t:'قلم',q:1,u:''}],quotes:[{id:'q1',sup:'فروشنده آزمایشی',date:'1405/07/01',prices:{i1:5}}],st:'wait'}];
-  const cfgU=(acl,appr)=>({uid:'u1',mode:'w',acl,appr:!!appr});
+  const cfgU=(acl,appr)=>({uid:'u1',mode:'w',acl,role:appr?'m':'r',appr:!!appr});
   ({c,p,errs}=await run(cfgU({'میز خرید':'w','لیست خرید':'w','پیش‌فاکتور':'w','فاکتور خرید':'w'}),{nt_kpre_v1:P0}));
   if(await p.evaluate(()=>{ const e=document.getElementById('ntWs'); return e&&!e.hidden; })){ await p.click('#ntWs [data-ws="kh"]'); await sleep(1200); }
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور'); if(!(await f.$('.iq .bd'))){ await f.click('.iq > button.h'); await sleep(200); }
-  ok(await f.evaluate(()=>!document.querySelector('[data-apok]') && /منتظر تایید مدیر/.test(document.body.innerText)),'مأمور خرید (بی‌حق تایید): دکمه تایید ندارد');
+  ok(await f.evaluate(()=>!document.querySelector('.matrix,[data-final]') && /منتظر تایید مدیر/.test(document.body.innerText)),'مأمور خرید (بی‌حق تایید): دکمه تایید ندارد');
   await go(p,'میز خرید'); f=await frameOf(p,'میز خرید');
   ok(!/تصمیم با شما/.test(await f.evaluate(()=>document.body.innerText)),'میز: هشدار تایید برای مأمور خرید نیست');
   await c.close();
   ({c,p,errs}=await run(cfgU({'میز خرید':'w','لیست خرید':'r','پیش‌فاکتور':'w'},true),{nt_kpre_v1:P0}));
   if(await p.evaluate(()=>{ const e=document.getElementById('ntWs'); return e&&!e.hidden; })){ await p.click('#ntWs [data-ws="kh"]'); await sleep(1200); }
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور'); if(!(await f.$('.iq .bd'))){ await f.click('.iq > button.h'); await sleep(200); }
-  ok(await f.evaluate(()=>!!document.querySelector('[data-apok]')),'کاربر با «تایید پیش‌فاکتور»: دکمه تایید دارد');
+  ok(await f.evaluate(()=>!!document.querySelector('[data-final]')),'کاربر با «تایید پیش‌فاکتور»: دکمه تایید دارد');
   await go(p,'لیست خرید'); f=await frameOf(p,'لیست خرید');
   ok(await f.evaluate(()=>['box','week','water','svc'].every(k=>document.getElementById('p_'+k).classList.contains('ro')) && getComputedStyle(document.querySelector('#p_box .w-only')).display==='none'),'لیست خرید فقط‌خواندنی: فرم‌ها پنهان');
   await go(p,'میز خرید'); f=await frameOf(p,'میز خرید');
@@ -157,9 +152,8 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   f=await frameOf(p,'پیش‌فاکتور'); await sleep(300);
   ok(await f.evaluate(()=>document.querySelectorAll('.iq .bd [data-ie]').length===2),'استعلام تازه باز است و اقلام قابل تغییر');
   await f.fill('[data-ie] [data-eu] >> nth=0','کارتن'); await f.dispatchEvent('[data-ie] [data-eu] >> nth=0','change'); await sleep(200);
-  await f.fill('[data-ie] [data-eq] >> nth=0','6'); await f.dispatchEvent('[data-ie] [data-eq] >> nth=0','change'); await sleep(300);
   Q=await LSg(p,'nt_kpre_v1');
-  ok(Q[0].items[0].u==='کارتن' && Q[0].items[0].q===6,'واحد و تعداد عوض شد');
+  ok(Q[0].items[0].u==='کارتن' && Q[0].items[0].q===4,'تعداد درخواست حفظ شد');
   await f.click('#seg [data-p="new"]'); await sleep(200);
   ok(await f.evaluate(()=>!document.getElementById('nBoxW').hidden && document.querySelectorAll('#nBox [data-nb]').length===1),'«افزودن از باکس»: فقط قلم آزاد (سه) نشان داده می‌شود');
   await f.evaluate(()=>{ document.getElementById('nBoxW').open=true; }); await f.check('#nBox [data-nb]'); await f.click('#nSave'); await sleep(400);

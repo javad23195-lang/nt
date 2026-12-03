@@ -12,7 +12,7 @@ function lsl(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:v; }ca
 function lss(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 const canWT=t=>{ try{ return !parent.ntSync || parent.ntSync.canWriteTab(t); }catch(e){ return true; } };
 const canSeeT=t=>{ try{ return !parent.ntSync || parent.ntSync.canSee(t); }catch(e){ return true; } };
-const canAppr=()=>{ try{ return !parent.ntSync || !parent.ntSync.canApprove || parent.ntSync.canApprove(); }catch(e){ return true; } };
+const canAppr=()=>{const s=parent.ntSync; return !!s?.canApprove?.() && (!s.cfg?.uid || s.myRole?.()==='m');};
 const myName=()=>{ try{ return clean(parent.ntSync&&parent.ntSync.myName?parent.ntSync.myName():'',40); }catch(e){ return ''; } };
 const uid=p=>(p||'k')+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function todayJ(){ try{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()), g=t=>p.find(x=>x.type===t).value; return g('year')+'/'+g('month')+'/'+g('day'); }catch(e){ return ''; } }

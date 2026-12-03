@@ -53,14 +53,13 @@ function stats(a){ a=a||AG; const K=k=>agK(k,a), nb=a==='nb';
   const F=arr(K('nt_factor_v1')).filter(r=>r&&r.id), miss=F.filter(r=>r.cat!=='sookht'&&!String(r.title||'').trim()), sp=F.filter(r=>r.cat==='kala'&&!r.sp), dl=F.filter(r=>r.cat==='kala'&&r.sp&&!r.deliver), un=F.filter(r=>!r.rep), debt=F.filter(r=>r.kind==='اعتباری'&&!r.paid);
   return {nb,dl,B,Bo,imp,late,teh,boxAge,W,wN,wD,last,ds,gap,left,S,Sn,P,Pw,Pd,Po,F,miss,sp,un,debt,debtSum:debt.reduce((a,r)=>a+(+r.amt||0),0)}; }
 /** ارزان‌ترین ترکیب یک استعلام (هر قلم از ارزان‌ترین فروشنده) */
-function mix(iq){ let s=0; (iq.items||[]).forEach(it=>{ let b=null; (iq.quotes||[]).forEach(q=>{ const t=q.lt&&q.lt[it.id], p=q.prices&&q.prices[it.id]; if((t==null||t==='')&&(p==null||p==='')) return; const v=(t!=null&&t!=='')?+t:(+p)*((+it.q)||1); if(b===null||v<b) b=v; }); if(b!=null) s+=b; }); return s; }
 function draw(){ const s=stats(), L='لیست خرید', PF='پیش‌فاکتور', FC='فاکتور خرید', AP=canAppr();
   const BOX='باکس سندپرداز', WK='خرید هفتگی', WT='آب شیرین', SV='خدمات تدارکات', K='ntk_pane';
   khSub(dayName(TODAY)+' '+fa(String(TODAY).slice(0,4)));
   /* تصمیم با شما: اولین پیش‌فاکتور منتظر تایید */
   const iq=AP&&canSeeT(PF)?s.Pw[0]:null;
   $('dDec').innerHTML=iq?`<div class="dcs"><div class="k">${ico('hand')}تصمیم با شما${s.Pw.length>1?' ('+fa(s.Pw.length)+')':''}</div><h2>پیش‌فاکتور ${esc(iq.title)}</h2>
-    <p>${fa(iq.items.length)} قلم از ${fa((iq.quotes||[]).length)} فروشنده. ارزان‌ترین ترکیب: ${faN(mix(iq))} ریال</p>
+    <p>${fa(iq.items.length)} قلم از ${fa((iq.quotes||[]).length)} فروشنده</p>
     <button type="button" class="btn p" data-go="${PF}|ntp_pane|open|" data-iq="${esc(iq.id)}">بررسی و تصمیم ${ico('arrow')}</button></div>`:'';
   const U=[
     s.nb&&(s.ds==null||s.left<=0)?urg({tab:L,form:WT,key:K,pane:'water',ic:'drop',t:'نوبت آوردن آب شیرین است',s:s.ds==null?'هنوز نوبتی ثبت نشده':fa(s.ds)+' روز از آخرین نوبت'}):'',

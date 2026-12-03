@@ -435,7 +435,14 @@ function rqColors(L){ const n=new Map(); L.forEach(x=>{ const k=reqNo(x); if(k) 
 /* پیوند با «پیش‌فاکتور»: قلم‌هایی که در استعلام جاری یا تاییدشده هستند (استعلام ردشده قلم را آزاد می‌کند) */
 const canPre=W.box && canWT('پیش‌فاکتور'), sel=new Set();
 function preMap(){ const P=LS(PRK,[]), m=new Map(); (Array.isArray(P)?P:[]).forEach(iq=>{ if(!iq||!Array.isArray(iq.items)||iq.st==='no') return; const d=iq.dec||{};
-  iq.items.forEach(it=>{ if(!it||!it.bx) return; let sup=''; if(iq.st==='ok'){ const qid=d.mode==='sup'?d.sup:(d.per&&d.per[it.id]); const Q=(iq.quotes||[]).find(q=>q.id===qid); if(!qid) return; sup=Q?Q.sup:''; } m.set(it.bx,{iq:iq.id,st:iq.st||'',sup,title:iq.title}); }); }); return m; }
+  iq.items.forEach(it=>{ if(!it||!it.bx) return; let sup=''; if(iq.st==='ok'){ const qid=d.mode==='sup'?d.sup:(d.per&&d.per[it.id]); const Q=(iq.quotes||[]).find(q=>q.id===qid); if(!qid) return; sup=Q?Q.sup:'';
+    if(d.alloc){
+      const parts=d.alloc[it.id]||[];
+      sup=parts.map(p=>(iq.quotes.find(q=>q.id===p.id)?.sup||'')+' ('+fa(p.n)+')').join(' + ');
+      const rest=it.q-parts.reduce((n,p)=>n+p.n,0);
+      if(rest>1e-9) sup+=' · مانده '+fa(Number(rest.toPrecision(12)));
+    }
+  } m.set(it.bx,{iq:iq.id,st:iq.st||'',sup,title:iq.title}); }); }); return m; }
 let PM=new Map();
 /** عددهای زبانه‌ها و زیرعنوان سربرگ */
 function counts(){ const A=box(), W0=waterState(), S=svcs();
