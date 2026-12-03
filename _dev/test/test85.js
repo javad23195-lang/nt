@@ -111,6 +111,21 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   A=await LSg(p,'nt_kpre_v1');
   ok(A[2].items.length===1 && A[2].items[0].id===A[1].items[1].id,'only remaining demand');
 
+  const decision=JSON.stringify(A[1].dec);
+  const del=f.locator('[data-del]');
+  await del.click(); await del.click();
+  A=await LSg(p,'nt_kpre_v1');
+  ok(A.length===2&&!A[1].next&&JSON.stringify(A[1].dec)===decision,'delete balance draft, keep decision');
+  await f.evaluate(()=>{
+    const items=[1,2,3].map(n=>({id:'i'+n,t:'کالا '+n,q:n,bx:'box'+n}));
+    save(A=>A.push({id:'prior',st:'no',next:'draft',items,quotes:[]},
+      {id:'draft',prev:'prior',rev:2,st:'',items,quotes:[]}));
+  });
+  await f.click('[data-iq=draft] .requestEdit summary');
+  p.once('dialog',d=>d.accept());
+  await f.locator('[data-iq=draft] [data-ix]').first().click();
+  A=await LSg(p,'nt_kpre_v1');
+  ok(A.at(-1).items.length===2&&A.at(-2).items.length===3,'remove one revised item only');
   ok(!errs.length,'بدون خطای صفحه '+errs.join(' | ').slice(0,300)); await c.close();
   await br.close(); web.close(); console.log(fails?`\n${fails} FAIL`:'\nALL OK'); process.exit(fails?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });
