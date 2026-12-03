@@ -57,7 +57,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
   console.log('۲) پیش‌فاکتور و فاکتور تهران در کلید جدا');
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور');
-  await f.click('#seg [data-p="new"]'); await f.fill('#nT','استعلام تهران'); const R=await f.$$('#nRows .nr'); await R[0].$('[data-n=t]').then(e=>e.fill('کالای آزمایشی')); await f.click('#nSave'); await sleep(400);
+  await f.click('#seg [data-p="new"]'); await f.fill('#nT','استعلام تهران'); await f.click('#manual summary'); const R=await f.$$('#nRows .nr'); await R[0].$('[data-n=t]').then(e=>e.fill('کالای آزمایشی')); await f.click('#nSave'); await sleep(400);
   ok((await LSg(p,'nt_kpre_th_v1')||[]).length===1 && !(await LSg(p,'nt_kpre_v1')||[]).length,'استعلام تهران در nt_kpre_th_v1');
   await go(p,'فاکتور خرید'); f=await frameOf(p,'فاکتور خرید');
   ok(await f.evaluate(()=>FK==='nt_factor_th_v1' && BOXK==='nt_kbox_th_v1' && PK==='nt_factor_rep_th_v1'),'فاکتور تهران: کلیدهای جدا');

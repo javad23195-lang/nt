@@ -151,6 +151,7 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   ok(await p.evaluate(()=>DOCS[tabs.findIndex(t=>t.classList.contains('on'))].name==='پیش‌فاکتور'),'بعد از ساخت: رفتن به زبانه پیش‌فاکتور');
   f=await frameOf(p,'پیش‌فاکتور'); await sleep(300);
   ok(await f.evaluate(()=>document.querySelectorAll('.iq .bd [data-ie]').length===2),'استعلام تازه باز است و اقلام قابل تغییر');
+  await f.click('.requestEdit summary');
   await f.fill('[data-ie] [data-eu] >> nth=0','کارتن'); await f.dispatchEvent('[data-ie] [data-eu] >> nth=0','change'); await sleep(200);
   Q=await LSg(p,'nt_kpre_v1');
   ok(Q[0].items[0].u==='کارتن' && Q[0].items[0].q===4,'تعداد درخواست حفظ شد');
