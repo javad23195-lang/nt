@@ -15,7 +15,9 @@ const ago=n=>J(new Date(Date.now()-n*864e5));
   const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>{ if(!/Unexpected token '<'/.test(String(e))) errs.push(String(e)); });
   await p.goto(`http://localhost:${web.address().port}/nt/s.html`); await p.waitForFunction(()=>window.ntSync&&window.ntQr,null,{timeout:15000});
   await p.addStyleTag({content:'.sydlg,.sybd,#ntPin,#ntSp{display:none!important}'}); await p.evaluate(()=>{ window.ntLocked=false; document.body.classList.remove('ntlocked','ntpin'); try{ ntBoot(); }catch(e){} }); await sleep(800);
-  if(await p.locator('#ntWs [data-ws="nt"]').count()){ try{ await p.click('#ntWs [data-ws="nt"]',{timeout:3000}); }catch(e){} await sleep(800); }
+  await p.evaluate(()=>ntWs.toggle());
+  await p.click("#ntWs [data-ws=wh]"); await sleep(800);
+  ok(await p.evaluate(()=>ntWs.cur==="wh" && tabs.filter(t=>!t.hidden).length===2),"independent warehouse");
   const go=async t=>{ await p.evaluate(t=>show(DOCS.findIndex(d=>d.name===t)),t); await sleep(1500); return await (await p.$$('iframe'))[await p.evaluate(t=>DOCS.findIndex(d=>d.name===t),t)].contentFrame(); };
   const OUT=()=>p.evaluate(()=>JSON.parse(localStorage.nt_anbar_out_v1).rows);
   let f=await go('انبار');

@@ -8,39 +8,44 @@
 if(typeof DOCS==='undefined' || typeof tabs==='undefined') return;
 const $=id=>document.getElementById(id);
 const KH=['میز خرید','لیست خرید','پیش‌فاکتور','فاکتور خرید'];
-const wsOf=n=>KH.indexOf(n)>-1?'kh':'nt';
+const spaces=['nt','kh','wh'];
+const wsOf=n=>['انبار','برنامه هفتگی انبار'].includes(n)?'wh':KH.indexOf(n)>-1?'kh':'nt';
 const NAME={nt:'نت',kh:'خرید'};
 /* هر واحد بخش جدای خودش (sync.js: u.secs). نام و شرح کارت «نت» از اولین واحد غیر تدارکات کاربر؛
    کاربری که در بخش خرید هیچ ثبتی ندارد (مدیریت کل) همان بخش را با نام «مبلغ‌ها» می‌بیند. */
 const UNIT={pm:['واحد نگهداری و تعمیرات','توقف، قرائت، سرویس و خرابی دستگاه‌ها'],prod:['کارخانه','دستگاه‌های کارخانه: توقف شیفت، قرائت و چک روزانه، ثبت مشکل'],
   mine:['استخراج','دستگاه‌های استخراج: توقف شیفت، قرائت و چک روزانه، ثبت مشکل'],anbar:['انبار','موجودی، ورود و خروج، برنامه هفتگی'],boss:['مدیریت','خلاصه همه واحدها؛ فقط دیدن']};
 const mySecs=()=>{ try{ return window.ntSync&&ntSync.mySecs?ntSync.mySecs():[]; }catch(e){ return []; } };
-function ntUnit(){ const k=mySecs().find(x=>UNIT[x]); return k?UNIT[k]:null; }
+function ntUnit(){ const k=mySecs().find(x=>x!=='anbar'&&UNIT[x]); return k?UNIT[k]:null; }
 const khRO=()=>{ try{ return !!window.ntSync && KH.every(n=>!ntSync.canWriteTab(n)) && !(ntSync.khForms&&ntSync.khForms().some(n=>ntSync.canWriteTab(n))); }catch(e){ return false; } };
-const wsName=w=>w==='kh'?(khRO()?'مبلغ‌ها':'تدارکات'):((ntUnit()||[])[0]||'نت');
+const wsName=w=>w==='wh'?'انبار ۳۰۵':w==='kh'?(khRO()?'مبلغ‌ها':'تدارکات'):((ntUnit()||[])[0]||'نت');
 const can=n=>{ try{ return !window.ntSync || ntSync.canSee(n); }catch(e){ return true; } };
 const has=w=>DOCS.some(d=>wsOf(d.name)===w && can(d.name));
 const ss=(k,v)=>{ try{ if(v===undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k,v); }catch(e){ return null; } };
 const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
-let cur=(()=>{ const s=ss('ntws'); if(s==='nt'||s==='kh') return s; const l=ls('ntws_last'); return l==='kh'?'kh':'nt'; })();
-const both=()=>has('nt') && has('kh');
+let cur=ss('ntws')||ls('ntws_last')||'nt';
+const both=()=>spaces.filter(has).length>1;
+function switchUnit(){
+  if(has('wh')) chooser();
+  else set(cur==='nt'?'kh':'nt');
+}
 /** کاربر بخش خرید که فقط یک فرم دارد: نه «میز خرید»، نه نوار پایین؛ فقط همان فرم */
 const khForms=()=>{ try{ return window.ntSync&&ntSync.khForms?ntSync.khForms():[]; }catch(e){ return []; } };
 const khSolo=()=>khForms().length===1;
 const MINE=new Set();
 /** زبانه‌های بخش دیگر پنهان؛ زبانه‌های بی‌اجازه دست نمی‌خورند (همیشه پنهان) */
 function apply(){
-  if(!has(cur)) cur=has('nt')?'nt':'kh';
+  if(!has(cur)) cur=spaces.find(has)||'nt';
   if(document.body.classList.contains('ntdriver')) return;
   /* فقط زبانه‌هایی که خودش پنهان کرده دوباره نمایش می‌دهد (پنهان‌شدن به دلیل دسترسی دست نمی‌خورد) */
   DOCS.forEach((d,i)=>{ const t=tabs[i]; if(!t) return;
     if(wsOf(d.name)!==cur || !can(d.name) || (d.name==='میز خرید' && khSolo())){ if(!t.hidden){ t.hidden=true; MINE.add(i); } }
     else if(MINE.has(i)){ t.hidden=false; MINE.delete(i); } });
-  const b=document.body; if(!b.classList.contains('ws-'+cur)){ b.classList.remove('ws-nt','ws-kh'); b.classList.add('ws-'+cur); } ['ntKSet','ntKQuick'].forEach(id=>{ const e=$(id); if(e) e.hidden=cur!=='kh'; });
+  const b=document.body; if(!b.classList.contains('ws-'+cur)){ b.classList.remove('ws-nt','ws-kh','ws-wh'); b.classList.add('ws-'+cur); } ['ntKSet','ntKQuick'].forEach(id=>{ const e=$(id); if(e) e.hidden=cur!=='kh'; });
   const one=cur==='kh' && khSolo(); if(b.classList.contains('ntkh1')!==one) b.classList.toggle('ntkh1',one);
   /* نام واحد در سربرگ و منوی کناری */
-  document.querySelectorAll('.topbar .brand .un').forEach(e=>{ if(e.dataset.u0===undefined) e.dataset.u0=e.textContent; const U=ntUnit(), t=cur==='kh'?(khRO()?'مبلغ‌ها':'واحد تدارکات'):(U?U[0]:e.dataset.u0); if(e.textContent!==t) e.textContent=t; });
-  const sw=$('ntWsBtn'); if(sw){ sw.hidden=!both(); const o=cur==='nt'?'kh':'nt'; const t='رفتن به بخش «'+wsName(o)+'»'; if(sw.dataset.t!==t){ sw.dataset.t=t; sw.innerHTML=ico('swap')+'<span>'+t+'</span>'; } }
+  document.querySelectorAll('.topbar .brand .un').forEach(e=>{ if(e.dataset.u0===undefined) e.dataset.u0=e.textContent; const U=ntUnit(), t=cur==='wh'?'واحد انبار ۳۰۵':cur==='kh'?(khRO()?'مبلغ‌ها':'واحد تدارکات'):(U?U[0]:e.dataset.u0); if(e.textContent!==t) e.textContent=t; });
+  const sw=$('ntWsBtn'); if(sw){ sw.hidden=!both(); const o=cur==='nt'?'kh':'nt'; const t=has('wh')?'انتخاب واحد':'رفتن به بخش «'+wsName(o)+'»'; if(sw.dataset.t!==t){ sw.dataset.t=t; sw.innerHTML=ico('swap')+'<span>'+t+'</span>'; } }
 }
 /* آیکن‌های صفحه انتخاب (طرح تازه): خطی، سرمه‌ای */
 const WS_I={nt:'<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.1-3.1a5 5 0 01-6.6 6.6L7.6 19.4a2 2 0 01-2.9-2.9l6.6-6.6a5 5 0 016.6-6.6z"/><path d="M3 5.5L5.5 3l4 4-2.5 2.5zM13.5 14.5l6.5 6.5"/></svg>',
@@ -51,7 +56,7 @@ function activeIdx(){ return tabs.findIndex(t=>t.classList.contains('on')); }
 /** اولین زبانه بخش: آخرین زبانه‌ای که در همان بخش باز بود، وگرنه اولین زبانه مجاز */
 function firstOf(w){ const l=+ls('ntws_t_'+w); if(DOCS[l] && wsOf(DOCS[l].name)===w && can(DOCS[l].name) && !(DOCS[l].name==='میز خرید' && khSolo())) return l;
   return DOCS.findIndex(d=>wsOf(d.name)===w && can(d.name) && !(d.name==='میز خرید' && khSolo())); }
-function set(w,opt){ opt=opt||{}; if(w!=='nt'&&w!=='kh') return; if(!has(w)) return;
+function set(w,opt){ opt=opt||{}; if(!spaces.includes(w)) return; if(!has(w)) return;
   cur=w; ss('ntws',w); ls('ntws_last',w); apply();
   const a=activeIdx(); if(!opt.noShow && (a<0 || wsOf(DOCS[a].name)!==w)){ const i=firstOf(w); if(i>-1) try{ show(i); }catch(e){} }
   try{ window.ntNav&&ntNav.paint(); }catch(e){} try{ window.ntMHead&&ntMHead.paint(); }catch(e){} }
@@ -108,7 +113,8 @@ const CSS=`
 #ntWs .we button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #ntWs .wr:focus-visible,#ntWs .we button:focus-visible{outline:3px solid #E6A52E;outline-offset:-3px}
 #ntWs .wb.last .we button:focus-visible{outline-color:#1B2430}
-body.ws-kh #ntQrScan,body.ws-kh #ntDevBtn{display:none!important}
+@media(min-width:1100px){#ntWs .wc:has(>.wb:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}#ntWs .wbody:has(.wb:nth-child(3)){max-width:1280px}}
+body.ws-wh #ntQrScan,body.ws-wh #ntDevBtn,body.ws-kh #ntQrScan,body.ws-kh #ntDevBtn{display:none!important}
 #ntDrw .di.ws{border:1px dashed #9AA8B5;margin:2px 0 6px;color:#0B5C7A}
 #ntWsBtn{display:none}
 @media (min-width:1000px){ #ntWsBtn:not([hidden]){display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0 0 8px;padding:0 12px;border:1px dashed #9AA8B5;border-radius:12px;background:transparent;font:inherit;font-weight:800;font-size:.86rem;color:#1B2430;cursor:pointer} }
@@ -182,14 +188,20 @@ function chooser(){
   if(!who && co) who=String(co.textContent||'').trim().split(/\s+/)[0]||'';
   const draw=()=>{ if(el.hidden) return;
     const sb=$('ntSyBtn'), sl=sb&&sb.querySelector('.l'), slt=sl?sl.textContent.trim():'', syt=slt?(/همگام/.test(slt)?slt:'همگام '+slt):'';
-    const last=ls('ntws_last')==='kh'?'kh':'nt', U=ntUnit(), unN=U?U[0]:((un&&(un.dataset.u0||un.textContent))||'واحد نگهداری و تعمیرات'), unD=U?U[1]:'توقف، قرائت، سرویس و خرابی دستگاه‌ها';
+    const last=ls('ntws_last')||'nt', U=ntUnit(), unN=U?U[0]:((un&&(un.dataset.u0||un.textContent))||'واحد نگهداری و تعمیرات'), unD=U?U[1]:'توقف، قرائت، سرویس و خرابی دستگاه‌ها';
     const N=ntRows(); let K=[]; try{ K=khRows(); }catch(e){} let kn=0; try{ kn=K.length; }catch(e){}
     const rows={}; let i=0;
     const row=(w,o)=>{ const id='r'+(i++); rows[id]=o; return `<button type="button" class="wr" data-wr="${id}" data-w="${w}"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true">${RI[o.ic]||''}</svg></span><span class="rt"><b>${esc(o.t)}</b>${o.s?`<span><bdi>${esc(o.s)}</bdi></span>`:''}</span><span class="cv">${CHEV}</span></button>`; };
-    const card=(w,name,desc,n,lab,R)=>`<div class="wb${last===w?' last':''}"><div class="wh"><span class="ic">${WS_I[w]}</span><span class="tx">${last===w?'<span class="lt">آخرین واحدی که باز کردید</span>':''}<b>${esc(name)}</b><span class="d">${esc(desc)}</span></span></div>
+    const card=(w,name,desc,n,lab,R)=>!has(w)?'':`<div class="wb${last===w?' last':''}"><div class="wh"><span class="ic">${w==='wh'?ico('archive'):WS_I[w]}</span><span class="tx">${last===w?'<span class="lt">آخرین واحدی که باز کردید</span>':''}<b>${esc(name)}</b><span class="d">${esc(desc)}</span></span></div>
       ${lab?`<span class="wn${n?(w==='nt'?' attention':''):' z'}">${n?fa(n)+' '+lab:'کار فوری نیست'}</span>`:'<span class="wn z" style="color:#0B5A7A">فقط دیدن</span>'}${R.map(o=>row(w,o)).join('')}<span class="we"><button type="button" data-ws="${w}">${last===w?'ادامه در':'ورود به'} ${esc(last===w?name.replace(/^واحد /,''):name)} ${ARR}</button></span></div>`;
+    let pending=0;
+    if(can('انبار')){
+      try{pending=Number(JSON.parse(ls('nt_anbar_sum_v1')||'{}').pend)||0;}catch(e){}
+    }
+    const warehouse=card('wh','واحد انبار ۳۰۵',can('انبار')?'ثبت مصرف و موجودی سندپرداز':'برنامه هفتگی انبار',
+      pending,'مصرف منتظر سندپرداز',[]);
     const html=`<div class="wbody"><div class="wtop"><div class="tt"><b id="ntWsT">سلام${who?'، '+esc(who):''}</b><small>کدام واحد را باز کنیم؟</small></div>${syt?`<span class="wsy${/نشد|نیست/.test(slt)?' bad':''}"><i></i>${esc(syt)}</span>`:''}</div>
-      <div class="wc">${card('nt',unN,unD,Math.max(N.n,N.R.length),'نیاز به توجه',N.R)}${khRO()?card('kh','مبلغ‌ها','پیش‌فاکتورها و فاکتورهای خرید، هر دو مأمور؛ فقط دیدن',0,'',[]):card('kh','واحد تدارکات','لیست خرید، پیش‌فاکتور و فاکتور خرید',kn,'کار فوری',K)}</div></div>`;
+      <div class="wc">${card('nt',unN,unD,Math.max(N.n,N.R.length),'نیاز به توجه',N.R)}${khRO()?card('kh','مبلغ‌ها','پیش‌فاکتورها و فاکتورهای خرید، هر دو مأمور؛ فقط دیدن',0,'',[]):card('kh','واحد تدارکات','لیست خرید، پیش‌فاکتور و فاکتور خرید',kn,'کار فوری',K)}${warehouse}</div></div>`;
     if(el._h!==html){ el._h=html; el._rows=rows; el.innerHTML=html; } };
   el.hidden=false; draw();
   /* خلاصه «امروز» ممکن است کمی بعد برسد: تا وقتی صفحه باز است، هر ۲ ثانیه تازه شود */
@@ -222,10 +234,10 @@ try{ if(typeof window.pending==='function'){ const P0=window.pending; const sees
   }catch(e){} return P0.apply(this,arguments); }; } }catch(e){}
 /* دکمه رایانه: بالای فهرست زبانه‌ها */
 (function(){ const T=$('tabs'); if(!T) return; const b=document.createElement('button'); b.type='button'; b.id='ntWsBtn'; b.hidden=true; T.insertBefore(b,T.firstChild);
-  b.addEventListener('click',()=>set(cur==='nt'?'kh':'nt')); })();
+  b.addEventListener('click',switchUnit); })();
 apply();
 setInterval(tick,700); setTimeout(tick,50);
 const esc2=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-window.ntWs={khUrgent,wsName,get cur(){ return cur; },set,both,has,wsOf,toggle:()=>set(cur==='nt'?'kh':'nt'),chooser,
-  drw:()=>both()?`<button type="button" class="di ws" data-a="ws">${ico('swap')}<span>رفتن به بخش «${esc2(wsName(cur==='nt'?'kh':'nt'))}»</span></button>`:''};
+window.ntWs={khUrgent,wsName,get cur(){ return cur; },set,both,has,wsOf,toggle:switchUnit,chooser,
+  drw:()=>both()?`<button type="button" class="di ws" data-a="ws">${ico('swap')}<span>انتخاب واحد</span></button>`:''};
 })();
