@@ -9,7 +9,8 @@ if(typeof DOCS==='undefined' || typeof tabs==='undefined') return;
 const $=id=>document.getElementById(id);
 const KH=['میز خرید','لیست خرید','پیش‌فاکتور','فاکتور خرید'];
 const spaces=['nt','kh','wh'];
-const wsOf=n=>['انبار','برنامه هفتگی انبار'].includes(n)?'wh':KH.indexOf(n)>-1?'kh':'nt';
+const homeOf=n=>['انبار','برنامه هفتگی انبار'].includes(n)?'wh':KH.indexOf(n)>-1?'kh':'nt';
+const wsOf=n=>n==='انبار'&&cur==='nt'&&has('nt')&&(!mySecs().includes('anbar')||mySecs().includes('pm'))?'nt':homeOf(n);
 const NAME={nt:'نت',kh:'خرید'};
 /* هر واحد بخش جدای خودش (sync.js: u.secs). نام و شرح کارت «نت» از اولین واحد غیر تدارکات کاربر؛
    کاربری که در بخش خرید هیچ ثبتی ندارد (مدیریت کل) همان بخش را با نام «مبلغ‌ها» می‌بیند. */
@@ -20,7 +21,7 @@ function ntUnit(){ const k=mySecs().find(x=>x!=='anbar'&&UNIT[x]); return k?UNIT
 const khRO=()=>{ try{ return !!window.ntSync && KH.every(n=>!ntSync.canWriteTab(n)) && !(ntSync.khForms&&ntSync.khForms().some(n=>ntSync.canWriteTab(n))); }catch(e){ return false; } };
 const wsName=w=>w==='wh'?'انبار ۳۰۵':w==='kh'?(khRO()?'مبلغ‌ها':'تدارکات'):((ntUnit()||[])[0]||'نت');
 const can=n=>{ try{ return !window.ntSync || ntSync.canSee(n); }catch(e){ return true; } };
-const has=w=>DOCS.some(d=>wsOf(d.name)===w && can(d.name));
+const has=w=>DOCS.some(d=>homeOf(d.name)===w && can(d.name));
 const ss=(k,v)=>{ try{ if(v===undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k,v); }catch(e){ return null; } };
 const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
 let cur=ss('ntws')||ls('ntws_last')||'nt';
@@ -41,6 +42,9 @@ function apply(){
   DOCS.forEach((d,i)=>{ const t=tabs[i]; if(!t) return;
     if(wsOf(d.name)!==cur || !can(d.name) || (d.name==='میز خرید' && khSolo())){ if(!t.hidden){ t.hidden=true; MINE.add(i); } }
     else if(MINE.has(i)){ t.hidden=false; MINE.delete(i); } });
+  for(const frame of document.querySelectorAll('iframe')){
+    try{frame.contentWindow?.warehouseView?.();}catch(e){}
+  }
   const b=document.body; if(!b.classList.contains('ws-'+cur)){ b.classList.remove('ws-nt','ws-kh','ws-wh'); b.classList.add('ws-'+cur); } ['ntKSet','ntKQuick'].forEach(id=>{ const e=$(id); if(e) e.hidden=cur!=='kh'; });
   const one=cur==='kh' && khSolo(); if(b.classList.contains('ntkh1')!==one) b.classList.toggle('ntkh1',one);
   /* نام واحد در سربرگ و منوی کناری */
@@ -63,7 +67,8 @@ function set(w,opt){ opt=opt||{}; if(!spaces.includes(w)) return; if(!has(w)) re
 /* رفتن به زبانه‌ای از بخش دیگر (مثلاً از پیام {nt:'go'}): بخش هم عوض می‌شود */
 const _show=window.show;
 window.show=function(i){ const d=DOCS[i]; if(d && can(d.name)){ const w=wsOf(d.name); if(w!==cur && has(w)){ cur=w; ss('ntws',w); ls('ntws_last',w); apply(); } ls('ntws_t_'+w,String(i)); }
-  const r=_show.apply(this,arguments); try{ window.ntNav&&ntNav.paint(); }catch(e){} return r; };
+  const r=_show.apply(this,arguments);
+  if(d?.name==='انبار') document.querySelectorAll('iframe')[i]?.contentWindow?.warehouseView?.(true); try{ window.ntNav&&ntNav.paint(); }catch(e){} return r; };
 
 /* ---------- صفحه انتخاب ---------- */
 const CSS=`

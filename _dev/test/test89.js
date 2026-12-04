@@ -23,7 +23,7 @@ const ago=n=>J(new Date(Date.now()-n*864e5));
   let f=await go('انبار');
 
   console.log('۱) ثبت مصرف سریع');
-  ok(await f.evaluate(()=>!document.getElementById('qkCard').hidden && !document.getElementById('pdCard').hidden && document.getElementById('mnCard').hidden),'کارت ثبت مصرف و منتظر سندپرداز (سیستم مدیر)');
+  ok(await f.locator('#qkCard').isVisible() && await f.locator('#pdCard').isHidden(),'keeper view');
   let R=await OUT(); ok(R.length===1 && /^a/.test(R[0].id||''),'ردیف قدیمی شناسه گرفت (از متن خودش)');
   await f.click('#qDevs [data-dv="بیل مکانیکی کوماتسو PC290"]');
   await f.fill('#qItem','هیدرولیک ۶۸'); await sleep(100);
@@ -38,11 +38,13 @@ const ago=n=>J(new Date(Date.now()-n*864e5));
   ok(/دستگاه یا محل مصرف|کالا را بنویسید|مقدار را بنویسید/.test(await f.evaluate(()=>document.getElementById('qMsg').textContent)),'فرم خالی: پیام');
   R=await OUT(); ok(R.filter(r=>r.src==='q').length===2 && R.some(r=>r.item==='گریس نسوز' && r.dev==='خط والس' && r.code==='115002'),'Enter: انتخاب اولین پیشنهاد و ثبت (محل بدون دستگاه)');
 
+  const unit=async w=>{await p.evaluate(w=>ntWs.set(w),w);f=await go('انبار');};
+  await unit('nt');
   console.log('۲) منتظر سندپرداز');
   let T=await f.evaluate(()=>document.getElementById('pdCard').innerText);
   ok(/روغن هیدرولیک 68/.test(T) && /گریس نسوز/.test(T) && !/کالای قدیمی/.test(T) && /کپی همه برای سندپرداز \(۲ قلم\)/.test(T),'دو کارت منتظر؛ ردیف دارای سند نیست');
   q=(await OUT()).find(r=>r.item==='روغن هیدرولیک 68');
-  await f.fill(`.pd[data-id="${q.id}"] [data-doc]`,'۱۹۷۷'); await f.click(`.pd[data-id="${q.id}"] [data-ok]`); await sleep(300);
+  await f.fill(`.sheet305:has([data-id="${q.id}"]) [data-doc]`,'۱۹۷۷'); await f.click(`.sheet305:has([data-id="${q.id}"]) [data-ok]`); await sleep(300);
   q=(await OUT()).find(r=>r.item==='روغن هیدرولیک 68');
   ok(q.doc==='1977' && q.docAt,'شماره سند ثبت شد (رقم فارسی هم)');
   const g=(await OUT()).find(r=>r.item==='گریس نسوز');
@@ -51,6 +53,7 @@ const ago=n=>J(new Date(Date.now()-n*864e5));
   const sum=await p.evaluate(()=>JSON.parse(localStorage.nt_anbar_sum_v1));
   ok(sum.pend===0 && sum.back===1,'خلاصه برای «امروز»: ۰ منتظر، ۱ برگشت');
 
+  await unit('wh'); await f.check('[data-issue]'); await f.click('[data-issued]');
   console.log('۳) خروجی اکسل و پاک کردن');
   ok(await f.evaluate(()=>{ const v=document.getElementById('oBox').value; return /1977/.test(v) && /1900/.test(v) && !/گریس نسوز/.test(v); }),'خروجی اکسل: فقط ردیف‌های دارای سند');
   await f.evaluate(()=>{ document.getElementById('xlFold').open=true; }); await f.click('#oClear'); await f.click('#oClear'); await sleep(300);
@@ -74,15 +77,35 @@ const ago=n=>J(new Date(Date.now()-n*864e5));
 
   console.log('۵) بارگذاری موجودی سندپرداز');
   await f.evaluate(()=>document.querySelector('.tab[data-p="stock"]').click());
-  await p.evaluate(()=>{ ntReport.readAoa=async()=>[['کد کالا','نام کالا','واحد اصلی','موجودی واحد اصلی'],['900001','کالای آزمایشی تازه','عدد','7']]; });
+  await p.evaluate(()=>{ ntReport.readAoa=async()=>[['کد کالا','نام کالا','واحد اصلی','موجودی واحد اصلی'],['900001','کالای آزمایشی تازه','عدد','۲٫۵'],['900002','ماده','تن','0.004']]; });
   await f.setInputFiles('#stFile',{name:'s.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('x')}); await sleep(400);
   const so=await p.evaluate(()=>JSON.parse(localStorage.nt_stock_v1));
-  ok(so.items['900001'] && so.items['900001'].q===7 && /۱ کالا/.test(await f.evaluate(()=>document.getElementById('stAt').textContent)),'فایل موجودی از زبانه انبار خوانده شد');
+  ok(so.items['900001'] && so.items['900001'].q===2.5 && so.items['900002'].q===0.004 && /۲ کالا/.test(await f.evaluate(()=>document.getElementById('stAt').textContent)),'فایل موجودی از زبانه انبار خوانده شد');
 
   console.log('۶) «امروز»');
   await p.evaluate(()=>{ ntSync.mySec=()=>''; }); await f.evaluate(()=>anFlowDraw());
   const t2=await go('امروز'); await t2.evaluate(()=>{ try{ atRender(); }catch(e){} }); await sleep(200);
-  ok(/۲ مصرف انبار منتظر سندپرداز/.test(await t2.evaluate(()=>document.getElementById('atList').innerText)),'نیاز به توجه: «۲ مصرف انبار منتظر سندپرداز»');
+  ok(/۲ برگه مصرف انبار منتظر سندپرداز/.test(await t2.evaluate(()=>document.getElementById('atList').innerText)),'نیاز به توجه: «۲ برگه مصرف انبار منتظر سندپرداز»');
+  await unit('wh');
+  await f.click(".tab[data-p=out]");
+  await f.fill('#qDev','دستگاه نمونه');
+  await f.click('#qTyp [data-t=svc]');
+  for(const name of ['فیلتر نمونه','روغن نمونه']){
+    await f.fill('#qItem',name); await f.fill('#qQty','۲٫۵');
+    await f.click('#addLine');
+  }
+  await f.click('#qGo');
+  await unit('nt');
+  const sheet=f.locator('.sheet305').filter({hasText:'دستگاه نمونه'});
+  ok(await sheet.locator('[data-include]').count()===2,'oil change grouped');
+  await sheet.locator('[data-include]').last().uncheck();
+  await sheet.locator('[data-doc]').fill('۰۰۱۲۳');
+  await sheet.locator('[data-ok]').click();
+  ok(await sheet.locator('[data-include]').count()===1,'unselected item stays pending');
+  await unit('wh');
+  await f.check('[data-issue][value="00123"]');
+  await f.click('[data-issued]');
+  ok((await OUT()).some(r=>r.voucherDoc==='00123'&&r.qty===2.5),'voucher and precision preserved');
   ok(!errs.length,'بدون خطای صفحه '+errs.join(' | ').slice(0,300));
   await br.close(); web.close(); console.log(fails?`\n${fails} FAIL`:'\nALL OK'); process.exit(fails?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });

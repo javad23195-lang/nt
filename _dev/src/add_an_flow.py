@@ -64,12 +64,24 @@ CSS=r"""
 .stu span{font-size:.8rem;color:var(--dim)}
 @media (min-width:900px){ .anfw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start} .anfw>.anf{margin-bottom:0} }
 """
+CSS+="""
+#pdCard{grid-column:1/-1}
+.anfw .anf h2,.sheet305 header{color:#095854;font-weight:900}
+.sheet305,.line305{border:1px solid #bad6d3;padding:12px;border-radius:12px;margin:10px 0;background:#f4faf9}
+.sheet305 header{padding:6px}
+.anfw input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#09645f;vertical-align:middle}
+.send305,.line305{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.send305 label,.line305 label{flex:1 1 180px}
+.send305 input{display:block;width:100%}
+.send305 button,.line305 button,#qGo,#voucher .qgo{background:#09645f;color:white;border:0;border-radius:9px;padding:10px 14px;min-height:44px;font:inherit;cursor:pointer}
+.sheet305 .pd .h b{flex:1}
+"""
 k=t.rfind("</style>"); t=t[:k]+CSS+t[k:]
 
 rep('<div class="pane on" id="pOut">\n    <div id="sOut"></div>',
 '''<div class="pane on" id="pOut">
     <div class="anfw">
-    <section class="anf" id="qkCard" aria-labelledby="qkT"><h2 id="qkT">ثبت مصرف</h2><p class="sub">دستگاه، کالا از موجودی سندپرداز، مقدار — بعد «ثبت مصرف».</p>
+    <section class="anf" id="qkCard" aria-labelledby="qkT"><h2 id="qkT">میز انباردار · اعلام خروج</h2><p class="sub">دستگاه، کالا از موجودی سندپرداز، مقدار — بعد «ثبت مصرف».</p>
       <span class="lb">دستگاه یا محل مصرف</span><div class="qdv" id="qDevs" role="group" aria-label="دستگاه"></div>
       <input id="qDev" autocomplete="off" placeholder="یا بنویسید (مثلاً خط والس، تانکر ۱۲۰۰۰ لیتری)" aria-label="دستگاه یا محل مصرف" style="margin-top:6px">
       <label class="lb" for="qItem">کالا</label><input id="qItem" autocomplete="off" placeholder="نام یا کد کالا (مثلاً روغن هیدرولیک ۶۸)">
@@ -77,9 +89,9 @@ rep('<div class="pane on" id="pOut">\n    <div id="sOut"></div>',
       <div class="qr2"><div><label class="lb" for="qQty">مقدار <span id="qU"></span></label><input id="qQty" inputmode="decimal" autocomplete="off" placeholder="۱"></div>
         <div><label class="lb" for="qDate">تاریخ</label><input id="qDate" inputmode="numeric" autocomplete="off"></div></div>
       <span class="lb">نوع</span><div class="qsg" id="qTyp" role="group" aria-label="نوع خروج"><button type="button" data-t="msr" aria-pressed="true">مصرف</button><button type="button" data-t="svc" aria-pressed="false">تعویض روغن (سرویس)</button></div>
-      <button type="button" class="qgo" id="qGo">ثبت مصرف</button><button type="button" class="qx" id="qCancel" hidden>لغو اصلاح</button>
+      <div id="staged"></div><button class="qx" id="addLine" type="button">＋ قلم بعدی</button><button type="button" class="qgo" id="qGo">ثبت و اعلام به نت</button><button type="button" class="qx" id="qCancel" hidden>لغو اصلاح</button>
       <div class="qmsg" id="qMsg" role="status"></div></section>
-    <section class="anf" id="pdCard" aria-labelledby="pdT" hidden><h2 id="pdT">منتظر سندپرداز <em id="pdN"></em></h2><p class="sub">ثبت در سندپرداز، بعد شماره سند را بنویسید و «ثبت شد» را بزنید. انباردار شماره را در سامانه می‌بیند.</p>
+    <section class="anf" id="voucher" hidden></section><section class="anf" id="pdCard" aria-labelledby="pdT" hidden><h2 id="pdT">مصارف انبار ۳۰۵ · منتظر سندپرداز <em id="pdN"></em></h2><p class="sub">اقلام با شماره یا کد مشترک را انتخاب کنید. انباردار بعد از همگام‌سازی کد را می‌بیند.</p>
       <div class="pdk" id="pdK"></div><div id="pdList"></div></section>
     <section class="anf" id="mnCard" aria-labelledby="mnT" hidden><h2 id="mnT">ثبت‌های من</h2><p class="sub">وضعیت مصرف‌هایی که ثبت کرده‌اید.</p><div id="mnList"></div></section>
     </div>
@@ -93,18 +105,18 @@ rep("  return outRows.map(window.__oTSV).join('\\n');","  return outRows.filter(
 rep("say(ok?`${fa(outRows.length)} ردیف کپی شد — در شیت «خروج انبار» ستون A بچسبانید`:'کپی نشد',!ok);});",
     "const nr=outRows.filter(anReady).length, np=outRows.length-nr; say(ok?`${fa(nr)} ردیف کپی شد — در شیت «خروج انبار» ستون A بچسبانید`+(np?`؛ ${fa(np)} ردیف منتظر سندپرداز در خروجی نیست`:''):'کپی نشد',!ok);});")
 rep("armButton($('oClear'),'پاک کردن لیست','⚠ دوباره بزنید',()=>{outRows=[];oEdit=null;render();say('پاک شد');},6000);",
-    "armButton($('oClear'),'پاک کردن لیست','⚠ دوباره بزنید',()=>{const k=outRows.filter(r=>!anReady(r)); outRows=k; oEdit=null; render(); say(k.length?'پاک شد؛ '+fa(k.length)+' ردیف منتظر سندپرداز ماند':'پاک شد');},6000);")
+    "armButton($('oClear'),'پاک کردن لیست','⚠ دوباره بزنید',()=>{const k=outRows.filter(r=>!anReady(r)||(r.batch&&r.doc!==r.voucherDoc)); outRows=k; oEdit=null; render(); say(k.length?'پاک شد؛ '+fa(k.length)+' ردیف منتظر سندپرداز ماند':'پاک شد');},6000);")
 # شناسه ردیف‌ها (ادغام دو سیستم بدون تکرار) و خلاصه برای «امروز»
 rep("function typOf(r){ return r.svc?'svc':(r.rep?'rep':'msr'); }",
 r"""function typOf(r){ return r.svc?'svc':(r.rep?'rep':'msr'); }
 /** ردیف آماده خروجی اکسل: شماره سند دارد، یا سرویس / نت تعمیرات است (سند لازم ندارد) */
-function anReady(r){ return !!(r && (String(r.doc||'').trim() || r.svc || r.rep)); }
+function anReady(r){ return !!(r && (String(r.doc||'').trim() || (r.svc&&!r.batch) || r.rep)); }
 function anPend(r){ return !!r && !anReady(r); }
 /** هر ردیف یک شناسه: از متن خودش (دو سیستم برای یک ردیف قدیمی یک شناسه می‌سازند)؛ ردیف تازه = تصادفی */
 function anIds(){ const seen={}; outRows.forEach(r=>{ if(!r || r.id) return; const b=JSON.stringify(r); let h=0x811c9dc5; for(let k=0;k<b.length;k++){ h^=b.charCodeAt(k); h=Math.imul(h,16777619); }
   const x='a'+(h>>>0).toString(36)+b.length.toString(36); seen[x]=(seen[x]||0)+1; r.id=seen[x]>1?x+'-'+seen[x]:x; }); }""")
 rep("  try{ localStorage.setItem('nt_anbar_sum_v1',JSON.stringify({noDoc:outRows.filter(missDoc).length, noCode:outRows.filter(missCode).length})); }catch(e){}",
-    "  try{ anIds(); }catch(e){}\n  try{ const P=outRows.filter(anPend), T0=todayKey(); localStorage.setItem('nt_anbar_sum_v1',JSON.stringify({noDoc:outRows.filter(missDoc).length, noCode:outRows.filter(missCode).length, pend:P.filter(r=>!r.back).length, old:P.filter(r=>!r.back && String(r.date||'')<T0).length, back:P.filter(r=>r.back).length, first:(P.filter(r=>!r.back)[0]||{}).item||''})); }catch(e){}")
+    "  try{ anIds(); }catch(e){}\n  try{ const P=outRows.filter(anPend), T0=todayKey(); localStorage.setItem('nt_anbar_sum_v1',JSON.stringify({noDoc:outRows.filter(missDoc).length, noCode:outRows.filter(missCode).length, oldest:P.filter(r=>!r.back).map(r=>r.date).sort()[0], pend:new Set(P.filter(r=>!r.back).map(r=>r.batch||r.id)).size, old:P.filter(r=>!r.back && String(r.date||'')<T0).length, back:P.filter(r=>r.back).length, first:(P.filter(r=>!r.back)[0]||{}).item||''})); }catch(e){}")
 
 JS=r"""
 /* ===== جریان مصرف: انباردار ← شما (add_an_flow.py) ===== */
@@ -114,7 +126,9 @@ const S=()=>{ const p=P(); return p&&p.ntSync; };
 const canW=()=>{ try{ return !S() || S().canWriteTab('انبار'); }catch(e){ return true; } };
 const me=()=>{ try{ return (S()&&S().myName&&S().myName())||''; }catch(e){ return ''; } };
 const sec=()=>{ try{ return (S()&&S().mySec&&S().mySec())||''; }catch(e){ return ''; } };
-const keeper=()=>sec()==='anbar';
+const keeper=()=>P()?.ntWs?.cur==='wh'||(sec()==='anbar'&&!S()?.mySecs?.().includes('pm'));
+const slip=r=>JSON.stringify([r.batch||r.id,r.dev,r.date,!!r.svc]);
+let staged=[];
 const lat=s=>String(s==null?'':s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const nk=s=>norm(lat(s)).replace(/\s+/g,'');
 const uid=()=>'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -139,27 +153,49 @@ function devChips(){ const box=$('qDevs'); if(!box) return; const all=DEVS().map
   box.innerHTML=L.map(n=>`<button type="button" data-dv="${esc(n)}" aria-pressed="${nk(n)===nk(qDev)}">${esc(SHORT(n))}</button>`).join('')+(all.length>L.length||more?`<button type="button" data-more>${more?'کمتر':'+ بیشتر'}</button>`:''); }
 function setDev(n){ qDev=n; $('qDev').value=n; devChips(); }
 function pickItem(x){ qPick=x; $('qItem').value=x.n; $('qSug').innerHTML=''; $('qU').textContent=x.u?'('+x.u+')':'';
-  $('qPk').textContent=(x.c&&x.c.indexOf('n:')!==0?'کد '+fa(x.c):'بدون کد')+(x.q!=null?' — موجودی '+fa(Math.round(x.q*100)/100)+(x.u?' '+x.u:''):''); }
+  $('qPk').textContent=(x.c&&x.c.indexOf('n:')!==0?'کد '+fa(x.c):'بدون کد')+(x.q!=null?' — موجودی فایل '+fa(stockObj()?.at||'')+' · '+fa(x.q)+(x.u?' '+x.u:''):''); }
 function sugDraw(){ const L=search($('qItem').value); qPick=null; $('qPk').textContent=''; $('qU').textContent='';
-  $('qSug').innerHTML=L.map((x,i)=>`<button type="button" role="option" data-i="${i}"><span>${esc(x.n)}<br><small>${x.c&&x.c.indexOf('n:')!==0?'کد '+esc(fa(x.c)):'بدون کد'}</small></span>${x.q!=null?`<span class="st${x.q<=0?' z':''}">${esc(fa(Math.round(x.q*100)/100))} ${esc(x.u||'')}</span>`:''}</button>`).join('');
+  $('qSug').innerHTML=L.map((x,i)=>`<button type="button" role="option" data-i="${i}"><span>${esc(x.n)}<br><small>${x.c&&x.c.indexOf('n:')!==0?'کد '+esc(fa(x.c)):'بدون کد'}</small></span>${x.q!=null?`<span class="st${x.q<=0?' z':''}">${esc(fa(x.q))} ${esc(x.u||'')}</span>`:''}</button>`).join('');
   $('qSug')._L=L; }
 function qMsg(t,c){ const m=$('qMsg'); m.textContent=t||''; m.className='qmsg'+(c?' '+c:''); }
-function qReset(){ qPick=null; qEdit=null; $('qItem').value=''; $('qQty').value=''; $('qSug').innerHTML=''; $('qPk').textContent=''; $('qU').textContent=''; $('qCancel').hidden=true; $('qGo').textContent='ثبت مصرف'; $('qDate').value=todayKey(); }
-function qSave(){ if(!canW()){ qMsg('اجازه ثبت در انبار را ندارید','bad'); return; }
-  const dev=String($('qDev').value||'').trim(), name=String($('qItem').value||'').trim(), qty=parseFloat(lat($('qQty').value).replace(/[^\d.]/g,''));
+function qReset(){ qPick=null; qEdit=null; $('qItem').value=''; $('qQty').value=''; $('qSug').innerHTML=''; $('qPk').textContent=''; $('qU').textContent=''; $('qCancel').hidden=true; $('addLine').hidden=false; $('qGo').textContent='ثبت و اعلام به نت'; $('qDate').value=todayKey(); }
+function drawStaged(){
+  $('staged').innerHTML=staged.map((r,i)=>`<div class="line305">${esc(r.item)} · ${fa(r.qty)} ${esc(r.u||'')} <button data-drop="${i}" aria-label="حذف قلم">×</button></div>`).join('');
+}
+$('staged').onclick=e=>{if(e.target.dataset.drop!=null){staged.splice(+e.target.dataset.drop,1);drawStaged();}};
+$('addLine').onclick=()=>qSave(true);
+function qSave(more){ if(!canW()||!keeper()){ qMsg('اجازه ثبت در انبار را ندارید','bad'); return; }
+  const dev=String($('qDev').value||'').trim(), name=String($('qItem').value||'').trim(), qty=Number(lat($('qQty').value).replace(/٫/g,'.').replace(/٬/g,''));
   if(!dev){ qMsg('دستگاه یا محل مصرف را انتخاب کنید','bad'); return; }
-  if(!name){ qMsg('کالا را بنویسید','bad'); $('qItem').focus(); return; }
-  if(!(qty>0)){ qMsg('مقدار را بنویسید','bad'); $('qQty').focus(); return; }
+  const finish=more!==true&&staged.length&&!name&&!$('qQty').value;
+  if(!finish&&!name){ qMsg('کالا را بنویسید','bad'); $('qItem').focus(); return; }
+  if(!finish&&!(qty>0&&Number.isFinite(qty))){ qMsg('مقدار را بنویسید','bad'); $('qQty').focus(); return; }
   const dt=okDate(lat($('qDate').value).trim()); if(!dt){ qMsg('تاریخ درست نیست (مثل ۱۴۰۵/۰۸/۰۹)','bad'); return; }
   const x=qPick&&nk(qPick.n)===nk(name)?qPick:null;
   const r=qEdit?outRows.find(y=>y&&y.id===qEdit):null;
+  if(qEdit&&(!r||r.doc)) return qMsg('وضعیت ردیف تغییر کرده است','bad');
+  if(r&&r.item!==name){delete r.code;delete r.u;}
   const rec=r||{id:uid(),by:me(),at:hm(),src:'q'};
-  Object.assign(rec,{date:dt.s,y:dt.y,m:dt.m,d:dt.d,dev,item:x?x.n:name,qty:Math.round(qty*1000)/1000,why:'مورد نیاز '+dev,cond:rec.cond||''});
+  Object.assign(rec,{date:dt.s,y:dt.y,m:dt.m,d:dt.d,dev,item:x?x.n:name,qty,why:'مورد نیاز '+dev,cond:rec.cond||''});
   if(x&&x.c&&x.c.indexOf('n:')!==0) rec.code=x.c; if(x&&x.u) rec.u=x.u;
   setTyp(rec,qTyp); delete rec.back; if(r) rec.ed=hm();
-  if(!r) outRows.push(rec);
-  render(); qMsg((r?'اصلاح شد: ':'ثبت شد: ')+rec.item+' — '+fa(rec.qty)+(rec.u?' '+rec.u:'')+' — '+rec.dev,'ok'); qReset(); try{ $('qItem').focus(); }catch(e){} }
-function qLoad(r){ qEdit=r.id; setDev(r.dev||''); $('qItem').value=r.item||''; const L=cat().filter(x=>nk(x.n)===nk(r.item)); qPick=L[0]||null; if(qPick) pickItem(qPick);
+  if(!r){
+    if(!finish) staged.push(rec);
+    if(more===true){
+      qReset(); qMsg(''); $('qDate').value=dt.s; drawStaged(); $('qItem').focus(); return;
+    }
+    const batch=uid();
+    for(const row of staged){
+      Object.assign(row,{batch,dev,why:'مورد نیاز '+dev,date:dt.s,y:dt.y,m:dt.m,d:dt.d});
+      setTyp(row,qTyp);
+      outRows.push(row);
+    }
+    staged=[];drawStaged();
+  }
+  render(); qMsg((r?'اصلاح شد: ':'ثبت شد: ')+dev+' · اعلام به نت پس از همگام‌سازی','ok'); qReset(); try{ $('qItem').focus(); }catch(e){} }
+function qLoad(r){
+  if(staged.length) return qMsg('ابتدا برگه باز را ثبت کنید','bad');
+  $('addLine').hidden=true; qEdit=r.id; setDev(r.dev||''); $('qItem').value=r.item||''; const L=cat().filter(x=>nk(x.n)===nk(r.item)); qPick=L[0]||null; if(qPick) pickItem(qPick);
   $('qQty').value=r.qty||''; $('qDate').value=r.date||todayKey(); qTyp=typOf(r)==='svc'?'svc':'msr'; typSync(); $('qGo').textContent='ذخیره اصلاح'; $('qCancel').hidden=false; qMsg('');
   try{ $('qkCard').scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} }
 function typSync(){ document.querySelectorAll('#qTyp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===qTyp))); }
@@ -173,14 +209,26 @@ function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() &
   const wf=wkFrom(), wk=outRows.filter(r=>r.doc&&r.docAt&&String(r.docAt)>=wf).length;
   const n=$('pdN'); n.textContent=P.length?fa(P.length):'✓'; n.className=P.length?'':'ok';
   const old=P.filter(r=>String(r.date||'')<T0).length;
-  $('pdK').innerHTML=`<div class="r"><b>${fa(P.length)}</b>منتظر ثبت</div><div class="${old?'r':''}"><b>${fa(old)}</b>از روزهای قبل</div><div><b>${fa(wk)}</b>این هفته ثبت شد</div>`;
+  $('pdK').innerHTML=`<div class="r"><b>${fa(P.length)}</b>قلم منتظر ثبت</div><div class="${old?'r':''}"><b>${fa(old)}</b>از روزهای قبل</div><div><b>${fa(wk)}</b>این هفته ثبت شد</div>`;
   const card1=r=>{ const o=String(r.date||'')<T0, ds=daysAgo(r.date);
-    return `<div class="pd${o?' old':''}" data-id="${esc(r.id)}"><div class="h"><b>${esc(r.item||'')}<small>${esc(fa(r.date||''))}${r.by?' — '+esc(r.by):''}${r.at?'، '+esc(fa(r.at)):''}</small></b><span class="pill ${o?'r':''}">${o?esc(fa(ds))+' روز':'تازه'}</span></div>
+    return `<div class="pd${o?' old':''}" data-id="${esc(r.id)}"><div class="h"><input type="checkbox" data-include checked aria-label="انتخاب قلم"><b>${esc(r.item||'')}<small>${esc(fa(r.date||''))}${r.by?' — '+esc(r.by):''}${r.at?'، '+esc(fa(r.at)):''}</small></b><span class="pill ${o?'r':''}">${o?esc(fa(ds))+' روز':'تازه'}</span></div>
       <div class="kv2">${cOf(r)?`<span>کد ${esc(fa(cOf(r)))}</span>`:'<span>بدون کد</span>'}<span>${esc(fa(r.qty||''))} ${esc(uOf(r))}</span><span>${esc(r.dev||'')}</span></div>
-      <div class="pda"><button type="button" data-cp>کپی</button><input data-doc inputmode="numeric" autocomplete="off" placeholder="شماره سند" aria-label="شماره سند سندپرداز برای ${esc(r.item||'')}"><button type="button" class="go" data-ok>ثبت شد</button></div>
-      <div class="pdb"><button type="button" data-bk>↩ برگرداندن به انباردار</button></div>
+      <div class="pdb"><button data-cp>کپی</button> <button type="button" data-bk>↩ برگرداندن به انباردار</button></div>
       <div class="pdbk" ${bkOpen===r.id?'':'hidden'}><input data-bkt maxlength="120" placeholder="چه چیزی را درست کند؟ (مثلاً کد را بنویس)" aria-label="توضیح برگرداندن"><button type="button" data-bks>برگرداندن</button></div></div>`; };
-  $('pdList').innerHTML=(P.length?P.map(card1).join(''):'<p class="sub" style="margin:8px 0 0">همه مصرف‌ها شماره سند دارند ✓</p>')
+  const groups=new Map();
+  for(const r of P){
+    const key=slip(r);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(r);
+  }
+  const sheets=[...groups.values()].map(rows=>{
+    const r=rows[0], label=r.svc?'کد تعویض روغن':'شماره درخواست مصرف';
+    return `<section class="sheet305"><header>${esc(r.dev)} · ${fa(r.date)} · ${r.svc?'تعویض روغن':'مصرف عادی'}</header>
+      ${rows.map(card1).join('')}
+      <div class="send305"><label>${label}<input data-doc maxlength="48" autocomplete="off" dir="ltr"></label>
+      <button data-ok>ذخیره و اعلام به انبار</button></div></section>`;
+  }).join('');
+  $('pdList').innerHTML=(P.length?sheets:'<p class="sub" style="margin:8px 0 0">همه مصرف‌ها شماره سند دارند ✓</p>')
     +(B.length?`<span class="lb">برگشت خورده — منتظر انباردار (${fa(B.length)})</span>`+B.map(r=>`<div class="pd" data-id="${esc(r.id)}"><div class="h"><b>${esc(r.item||'')}<small>${esc(r.dev||'')} — ${esc(fa(r.qty||''))} ${esc(uOf(r))}</small></b><span class="pill n">برگشت</span></div><div class="bknote">${esc(r.back.t||'')}</div><div class="pdb"><button type="button" data-unbk>پس گرفتن برگشت</button></div></div>`).join(''):'')
     +(P.length>1?`<button type="button" class="pdall" id="pdAll">کپی همه برای سندپرداز (${fa(P.length)} قلم)</button>`:''); }
 function wkFrom(){ try{ const d=new Date(Date.now()-6*864e5), p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d), g=t=>p.find(x=>x.type===t).value; return g('year')+'/'+g('month')+'/'+g('day'); }catch(e){ return ''; } }
@@ -188,11 +236,42 @@ function daysAgo(s){ try{ const a=okDate(s); if(!a) return ''; const p=x=>(x.y-1
 /* ---- ثبت‌های من ---- */
 function mnDraw(){ const card=$('mnCard'); if(!card) return; const who=me(); const show=canW() && (keeper() || (who && outRows.some(r=>r.by===who && r.src==='q'))); card.hidden=!show; if(!show) return;
   const L=outRows.filter(r=>r.src==='q' && (!who || r.by===who)).slice().sort((a,b)=>(String(b.date)+(b.at||'')).localeCompare(String(a.date)+(a.at||''))).slice(0,20);
-  $('mnList').innerHTML=L.length?L.map(r=>{ const st=r.back?`<span class="pill r">برگشت: ${esc(r.back.t||'')}</span>`:(String(r.doc||'').trim()?`<span class="pill g">سند ${esc(fa(r.doc))}</span>`:(r.svc?'<span class="pill n">سرویس</span>':(r.rep?'<span class="pill n">نت</span>':'<span class="pill">منتظر سندپرداز</span>')));
+  $('mnList').innerHTML=L.length?L.map(r=>{ const st=r.back?`<span class="pill r">برگشت: ${esc(r.back.t||'')}</span>`:(String(r.doc||'').trim()?`<span class="pill g">${r.voucherDoc===r.doc?"حواله صادر شد · ":""}سند ${esc(fa(r.doc))}</span>`:(r.svc&&!r.batch?'<span class="pill n">سرویس</span>':(r.rep?'<span class="pill n">نت</span>':'<span class="pill">منتظر سندپرداز</span>')));
     const ed=!String(r.doc||'').trim(); return `<div class="mn" data-id="${esc(r.id)}"><div class="tx">${esc(r.item||'')} — ${esc(fa(r.qty||''))} ${esc(uOf(r))}<small>${esc(r.dev||'')}، ${esc(fa(r.date||''))}</small>${ed?`<div class="ac"><button type="button" data-ed>${r.back?'اصلاح و فرستادن دوباره':'اصلاح'}</button><button type="button" class="del" data-del>حذف</button></div>`:''}</div>${st}</div>`; }).join(''):'<p class="sub">هنوز مصرفی ثبت نکرده‌اید.</p>';
-  $('mnList').querySelectorAll('[data-del]').forEach(b=>armButton(b,'حذف','دوباره بزنید',()=>{ const id=b.closest('[data-id]').dataset.id; const k=outRows.findIndex(r=>r.id===id); if(k>-1) outRows.splice(k,1); render(); say('حذف شد'); },5000)); }
+  $('mnList').querySelectorAll('[data-del]').forEach(b=>armButton(b,'حذف','دوباره بزنید',()=>{ const id=b.closest('[data-id]').dataset.id; const k=outRows.findIndex(r=>r.id===id); if(k>-1&&canW()&&keeper()&&!outRows[k].doc) outRows.splice(k,1); render(); say('حذف شد'); },5000)); }
 function flowDraw(){ try{ devChips(); }catch(e){} try{ pdDraw(); }catch(e){} try{ mnDraw(); }catch(e){} try{ stAtDraw(); }catch(e){}
-  const q=$('qkCard'); if(q) q.hidden=!canW(); }
+  const q=$('qkCard'); if(q) q.hidden=!canW()||!keeper();
+  if(!keeper()) $('mnCard').hidden=true;
+  voucherDraw();
+}
+function voucherDraw(){
+  const box=$('voucher');
+  box.hidden=!canW()||!keeper();
+  if(box.hidden) return;
+  const rows=outRows.filter(r=>r.batch&&r.doc&&r.doc!==r.voucherDoc);
+  box.innerHTML='<h2>آماده صدور حواله</h2>'+rows.map(r=>`<div class="line305">
+    <label><input type="checkbox" data-issue="${esc(r.id)}" value="${esc(r.doc)}"> ${esc(r.dev)} · ${fa(r.date)}<br>
+    ${esc(r.item)} · ${fa(r.qty)} ${esc(uOf(r))}</label>
+    <button data-code="${esc(r.doc)}">${r.svc?'کد تعویض روغن':'شماره درخواست'} ${esc(fa(r.doc))} · کپی</button></div>`).join('')
+    +(rows.length?'<button class="qgo" data-issued>حواله اقلام انتخاب‌شده صادر شد</button>':'برگه‌ای منتظر صدور حواله نیست.');
+}
+$('voucher').onclick=async e=>{
+  const b=e.target.closest('button');
+  if(!b||!canW()||!keeper()) return;
+  if(b.dataset.code) return say(await copyAll(b.dataset.code)?'کپی شد':'کپی نشد');
+  const selected=[...$('voucher').querySelectorAll('[data-issue]:checked')];
+  if(!selected.length) return say('اقلام حواله را انتخاب کنید',true);
+  for(const el of selected){
+    const r=outRows.find(x=>x.id===el.dataset.issue&&x.doc===el.value);
+    if(r) Object.assign(r,{voucherDoc:r.doc,voucherAt:todayKey(),voucherBy:me()});
+  }
+  render();
+};
+let lastMode;
+window.warehouseView=open=>{
+  if(lastMode!==keeper()){lastMode=keeper();flowDraw();}
+  if(open&&!keeper()) document.querySelector('[data-t="out"],[data-p="out"]')?.click();
+};
 window.anFlowDraw=flowDraw;
 /* ---- رویدادها ---- */
 $('qDate').value=todayKey(); $('qDate').addEventListener('input',()=>{ try{ maskDate($('qDate')); }catch(e){} });
@@ -207,15 +286,22 @@ $('qGo').addEventListener('click',qSave);
 $('qCancel').addEventListener('click',()=>{ qReset(); qMsg(''); });
 $('mnList').addEventListener('click',e=>{ const b=e.target.closest('[data-ed]'); if(!b) return; const r=outRows.find(x=>x.id===b.closest('[data-id]').dataset.id); if(r) qLoad(r); });
 $('pdList').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
+  if(!canW()||keeper()) return;
+  if(b.hasAttribute('data-ok')){
+    const sheet=b.closest('.sheet305'), v=lat(sheet.querySelector('[data-doc]').value.trim());
+    const rows=[...sheet.querySelectorAll('[data-include]:checked')].map(el=>outRows.find(r=>r.id===el.closest('[data-id]').dataset.id));
+    if(!rows.length||!v||!/^[-a-zA-Z0-9/.]+$/.test(v)) return say('قلم و شماره یا کد معتبر را مشخص کنید',true);
+    if(rows.some(r=>!r||r.back||!anPend(r)||slip(r)!==slip(rows[0]))) return pdDraw();
+    for(const r of rows) Object.assign(r,{batch:r.batch||r.id,doc:v,docAt:todayKey(),docBy:me()});
+    render();say('ذخیره شد · اعلام به انبار پس از همگام‌سازی');return;
+  }
   if(b.id==='pdAll'){ const P=outRows.filter(r=>anPend(r)&&!r.back); const ok=await copyAll(P.map(line).join('\n')); say(ok?fa(P.length)+' قلم کپی شد — در سندپرداز ثبت کنید':'کپی نشد',!ok); return; }
   const c=b.closest('[data-id]'); if(!c) return; const r=outRows.find(x=>x.id===c.dataset.id); if(!r) return;
   if(b.hasAttribute('data-cp')){ const ok=await copyAll(line(r)); say(ok?'کپی شد — در سندپرداز بچسبانید':'کپی نشد',!ok); return; }
-  if(b.hasAttribute('data-ok')){ const v=lat(c.querySelector('[data-doc]').value).replace(/[^\d]/g,''); if(!v){ say('شماره سند را بنویسید',true); c.querySelector('[data-doc]').focus(); return; }
-    r.doc=v; r.docAt=todayKey(); const w=me(); if(w) r.docBy=w; render(); say('سند '+fa(v)+' ثبت شد: '+r.item); return; }
   if(b.hasAttribute('data-bk')){ bkOpen=bkOpen===r.id?'':r.id; pdDraw(); const i=document.querySelector(`.pd[data-id="${CSS.escape(r.id)}"] [data-bkt]`); if(i) try{ i.focus(); }catch(x){} return; }
   if(b.hasAttribute('data-bks')){ const tx=String(c.querySelector('[data-bkt]').value||'').trim().slice(0,120); if(!tx){ say('بنویسید چه چیزی را درست کند',true); return; } r.back={t:tx,d:todayKey(),by:me()}; bkOpen=''; render(); say('به انباردار برگشت'); return; }
   if(b.hasAttribute('data-unbk')){ delete r.back; render(); return; } });
-$('pdList').addEventListener('keydown',e=>{ const i=e.target.closest('[data-doc]'); if(i && e.key==='Enter'){ e.preventDefault(); const ok=i.closest('.pd').querySelector('[data-ok]'); if(ok) ok.click(); } });
+$('pdList').addEventListener('keydown',e=>{ const i=e.target.closest('[data-doc]'); if(i && e.key==='Enter'){ e.preventDefault(); const ok=i.closest('.sheet305').querySelector('[data-ok]'); if(ok) ok.click(); } });
 /* ---- بارگذاری فایل موجودی سندپرداز (همان قاعده برنامه هفتگی انبار) ---- */
 const MOVED={'40240034':'966651','40370067':'967281'};
 const cKey=c=>{ const k=lat(String(c||'')).replace(/\D/g,'').replace(/^0+/,''); return MOVED[k]||k; };
@@ -227,8 +313,8 @@ $('stFile').addEventListener('change',async()=>{ const f=$('stFile').files&&$('s
     for(let r=0;r<Math.min(A.length,20)&&hi<0;r++){ const H=(A[r]||[]).map(hk); const c=H.findIndex(h=>/کد?کالا/.test(h)&&/^کد/.test(h)), q=H.findIndex(h=>/موجودی/.test(h)&&/اصلی/.test(h)); if(c>-1&&q>-1){ hi=r; ix={c,q,n:H.findIndex(h=>/^نامکالا/.test(h)),u:H.findIndex(h=>/^واحداصلی/.test(h))}; } }
     if(hi<0) throw new Error('head');
     const items={}, cl=(v,n)=>String(v==null?'':v).replace(/[<>"]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
-    A.slice(hi+1).forEach(r=>{ if(!r) return; const c=cKey(r[ix.c]); if(!c) return; const q=parseFloat(lat(String(r[ix.q]==null?'0':r[ix.q])).replace(/[^\d.\-]/g,''))||0;
-      const o=items[c]||{n:cl(ix.n>-1?r[ix.n]:'',80),q:0,u:cl(ix.u>-1?r[ix.u]:'',15)}; o.q=Math.round((o.q+q)*100)/100; items[c]=o; });
+    A.slice(hi+1).forEach(r=>{ if(!r) return; const c=cKey(r[ix.c]); if(!c) return; const q=parseFloat(lat(String(r[ix.q]==null?'0':r[ix.q])).replace(/٫/g,'.').replace(/[^\d.\-]/g,''))||0;
+      const o=items[c]||{n:cl(ix.n>-1?r[ix.n]:'',80),q:0,u:cl(ix.u>-1?r[ix.u]:'',15)}; o.q=Number((o.q+q).toPrecision(15)); items[c]=o; });
     if(!Object.keys(items).length) throw new Error('empty');
     localStorage.setItem('nt_stock_v1',JSON.stringify({at:todayKey(),items}));
     CAT=null; stAtDraw(); say(fa(Object.keys(items).length)+' کالا خوانده شد؛ فهرست کالای «ثبت مصرف» به‌روز شد'); }
@@ -250,7 +336,7 @@ a="  try{ svRows().forEach(r=>R.push(r)); }catch(e){}"
 assert t2.count(a)==1
 t2=t2.replace(a,a+r"""
   try{ const cs=n=>{ try{ return !parent.ntSync || parent.ntSync.canSee(n); }catch(e){ return true; } }; const A=LS('nt_anbar_sum_v1')||{};
-    if(cs('انبار') && A.pend) R.push({c:A.old?'r':'w',t:fa(A.pend)+' مصرف انبار منتظر سندپرداز',s:(A.old?fa(A.old)+' مورد از روزهای قبل — ':'')+String(A.first||'').slice(0,40),go:'انبار'});
+    if(cs('انبار') && A.pend) R.push({c:A.old?'r':'w',t:fa(A.pend)+' برگه مصرف انبار منتظر سندپرداز',s:(A.oldest?'قدیمی‌ترین '+fa(A.oldest)+' · ':'')+String(A.first||'').slice(0,40),go:'انبار'});
     if(cs('انبار') && A.back) R.push({c:'w',t:fa(A.back)+' مصرف برگشت‌خورده',s:'منتظر اصلاح انباردار',go:'انبار'}); }catch(e){}""")
 d2['b64']=base64.b64encode(t2.encode('utf-8')).decode('ascii')
 s=s[:i]+json.dumps(docs,ensure_ascii=False)+s[j:]

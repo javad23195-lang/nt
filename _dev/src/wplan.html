@@ -183,8 +183,8 @@ $('stFile').addEventListener('change',async()=>{ const f=$('stFile').files&&$('s
   try{ const A=await parent.ntReport.readAoa(await f.arrayBuffer()); let hi=-1, ix={};
     for(let r=0;r<Math.min(A.length,20)&&hi<0;r++){ const H=(A[r]||[]).map(hk); const c=H.findIndex(h=>/کد?کالا/.test(h)&&/^کد/.test(h)), q=H.findIndex(h=>/موجودی/.test(h)&&/اصلی/.test(h)); if(c>-1&&q>-1){ hi=r; ix={c,q,n:H.findIndex(h=>/^نامکالا/.test(h)),u:H.findIndex(h=>/^واحداصلی/.test(h))}; } }
     if(hi<0) throw new Error('head');
-    const items={}; A.slice(hi+1).forEach(r=>{ if(!r) return; const c=cKey(r[ix.c]); if(!c) return; const q=parseFloat(lat(String(r[ix.q]==null?'0':r[ix.q])).replace(/[^\d.\-]/g,''))||0;
-      const o=items[c]||{n:clean(ix.n>-1?r[ix.n]:'',80),q:0,u:clean(ix.u>-1?r[ix.u]:'',15)}; o.q=Math.round((o.q+q)*100)/100; items[c]=o; });
+    const items={}; A.slice(hi+1).forEach(r=>{ if(!r) return; const c=cKey(r[ix.c]); if(!c) return; const q=parseFloat(lat(String(r[ix.q]==null?'0':r[ix.q])).replace(/٫/g,'.').replace(/[^\d.\-]/g,''))||0;
+      const o=items[c]||{n:clean(ix.n>-1?r[ix.n]:'',80),q:0,u:clean(ix.u>-1?r[ix.u]:'',15)}; o.q=Number((o.q+q).toPrecision(15)); items[c]=o; });
     if(!Object.keys(items).length) throw new Error('empty');
     put(SK,{at:TODAY,items}); say('stMsg',fa(Object.keys(items).length)+' کالا خوانده شد؛ موجودی امروز به‌روز شد','ok'); draw(); }
   catch(e){ say('stMsg',e&&e.message==='head'?'ستون «کد کالا» و «موجودی واحد اصلی» پیدا نشد؛ خروجی «موجودی کالا» سندپرداز را بدهید':'فایل خوانده نشد (برای بار اول اینترنت لازم است)','bad'); } });
