@@ -59,6 +59,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await go(p,'پیش‌فاکتور'); f=await frameOf(p,'پیش‌فاکتور');
   await f.click('#seg [data-p="new"]'); await f.fill('#nT','استعلام تهران'); await f.click('#manual summary'); const R=await f.$$('#nRows .nr'); await R[0].$('[data-n=t]').then(e=>e.fill('کالای آزمایشی')); await f.click('#nSave'); await sleep(400);
   ok((await LSg(p,'nt_kpre_th_v1')||[]).length===1 && !(await LSg(p,'nt_kpre_v1')||[]).length,'استعلام تهران در nt_kpre_th_v1');
+  await f.evaluate(()=>save(A=>{
+    A[0].st='no'; A[0].next='rev2';
+    A.push({id:'rev2',prev:A[0].id,rev:2,items:A[0].items,quotes:[],st:''});
+  }));
+  const removeRevision=f.locator('[data-del="rev2"]');
+  await removeRevision.click(); await removeRevision.click();
+  const tehran=await LSg(p,'nt_kpre_th_v1');
+  ok(tehran.length===1&&!tehran[0].next&&tehran[0].st==='no'&&!(await LSg(p,'nt_kpre_v1')||[]).length,'delete Tehran revision only');
   await go(p,'فاکتور خرید'); f=await frameOf(p,'فاکتور خرید');
   ok(await f.evaluate(()=>FK==='nt_factor_th_v1' && BOXK==='nt_kbox_th_v1' && PK==='nt_factor_rep_th_v1'),'فاکتور تهران: کلیدهای جدا');
 

@@ -307,7 +307,7 @@ function remaining(iq){
     const d=iq.dec||{};
     const n=iq.st!=='ok'?requested(it):d.alloc?left(it,d.alloc[it.id]||[]):(d.mode==='sup'||d.per?.[it.id]?0:requested(it));
     return {...it,q:n};
-  }).filter(it=>it.q>1e-9);
+  }).filter(it=>it.q>1e-9).concat(iq.omitted||[]);
 }
 
 function quoteForm(iq){ return `<div class="qt w-only" data-qf="${esc(iq.id)}"><b data-qh>افزودن پیش‌فاکتور فروشنده</b>
@@ -346,14 +346,14 @@ function itemsEdit(iq){ return `<div class="qt w-only"><b>اقلام درخوا�
     ${iq.items.map(it=>`<div class="ie" data-ie="${esc(it.id)}"><span>${esc(it.t)}${it.code?`<small>کد ${esc(fa(it.code))}${it.bx?'، از باکس':''}</small>`:''}</span>
       <input class="in mono" data-eq ${(it.bx&&+it.q>0)||iq.prev?"readonly":""} value="${esc(it.q===''||it.q==null?'':String(it.q))}" inputmode="decimal" aria-label="تعداد ${esc(it.t)}">
       <input class="in" data-eu value="${esc(it.u||'')}" list="unitL" maxlength="15" aria-label="واحد ${esc(it.t)}">
-      ${!iq.prev&&iq.items.length>1?`<button type="button" class="x" data-ix aria-label="حذف ${esc(it.t)}">✕</button>`:'<span></span>'}</div>`).join('')}</div>`; }
+      ${iq.items.length>1?`<button type="button" class="x" data-ix aria-label="حذف ${esc(it.t)}">✕</button>`:'<span></span>'}</div>`).join('')}</div>`; }
 const pick=Object.create(null);   /* انتخاب مدیر در حال تصمیم: {iqId:{mode,sup,per}} */
 /* باز بودن کارت: جاری‌ها باز (مگر کاربر بست)، بسته‌شده‌ها بسته (مگر کاربر باز کرد) */
 const isOpenIq=id=>{ if(OPEN.has(id)) return true; if(SHUT.has(id)) return false; const x=all().find(y=>y.id===id); return !!x && (!x.st||x.st==='wait'||(x.st==='ok'&&!x.inList)); };
 function iqHTML(iq){ const on=isOpenIq(iq.id), F=files();
   const n=iq.quotes.length;
   return `<div class="iq" data-iq="${esc(iq.id)}"><button type="button" class="h" aria-expanded="${on}"><span class="tx"><b>${esc(iq.title)} · نسخه ${money(iq.rev||1)}</b><span class="m">${fa(iq.items.length)} قلم، ${fa(n)} پیش‌فاکتور، ${fa(iq.date)}</span></span><span class="stt ${esc(iq.st||'')}">${iq.withdrawn?'بازگشت برای اصلاح':iq.st==='no'&&iq.dec?.alloc?'تعویق خرید':ST[iq.st||'']}</span></button>
-    ${on?`<div class="bd">${n&&!(AP()&&iq.st==='wait')?`<div class="sups" style="grid-template-columns:repeat(${Math.min(n,3)},1fr)">${iq.quotes.map(q=>q.fid&&F[q.fid]?`<button type="button" class="fl" data-fv="${esc(q.fid)}" title="پیوست ${F[q.fid].t==='application/pdf'?'PDF':'عکس'}">${ico('clip')}<span>${esc(q.sup)}</span></button>`:`<span class="fl"><span>${esc(q.sup)}</span></span>`).join('')}</div>`:''}
+    ${on?`<div class="bd">${canW&&!iq.st?`<button type="button" class="btn s d" data-del="${esc(iq.id)}" style="margin-top:10px">حذف پیش‌نویس</button>`:''}${n&&!(AP()&&iq.st==='wait')?`<div class="sups" style="grid-template-columns:repeat(${Math.min(n,3)},1fr)">${iq.quotes.map(q=>q.fid&&F[q.fid]?`<button type="button" class="fl" data-fv="${esc(q.fid)}" title="پیوست ${F[q.fid].t==='application/pdf'?'PDF':'عکس'}">${ico('clip')}<span>${esc(q.sup)}</span></button>`:`<span class="fl"><span>${esc(q.sup)}</span></span>`).join('')}</div>`:''}
       ${iq.st&&!(AP()&&iq.st==='wait')?iq.quotes.map(q=>{
         const lines=iq.items.filter(it=>lineTot(it,q)>0).map(it=>
           esc(it.t)+' · '+money(offered(it,q))+' '+esc(it.u||'عدد')+' · کل '+money(lineTot(it,q))+' ریال');
@@ -362,8 +362,9 @@ function iqHTML(iq){ const on=isOpenIq(iq.id), F=files();
       ${cmpHTML(iq)}
       ${!iq.st&&canW?`${n?`<div class="qdel">${iq.quotes.map(q=>`<div class="qr"><b>${esc(q.sup)}</b><button type="button" class="qe" data-qe="${esc(q.id)}">ویرایش</button><button type="button" data-dq="${esc(iq.id)}|${esc(q.id)}" aria-label="حذف پیش‌فاکتور ${esc(q.sup)}">حذف</button></div>`).join('')}</div>`:''}<details class="ed"${n?'':' open'}><summary>${n?'＋ ثبت پیش‌فاکتور فروشنده بعدی':'ثبت قیمت فروشنده'}</summary><details class="requestEdit" ${iq.items.some(it=>!(+it.q>0))?"open":""}><summary>ویرایش اقلام درخواست</summary>${itemsEdit(iq)}</details>${quoteForm(iq)}</details>`:''}${decHTML(iq)}
       ${canW&&iq.st&&!iq.next&&(iq.st==='wait'||remaining(iq).length)?`<button class="btn s" data-repeat>${iq.st==='wait'?'بازگرداندن برای اصلاح و ارسال مجدد':iq.st==='ok'?'استعلام مانده':'استعلام دوباره'}</button>`:''}
+      ${iq.omitted?.length?`<p>مانده خارج از این پیش‌فاکتور: ${iq.omitted.map(it=>esc(it.t)+' ('+money(it.q)+')').join('، ')}</p>`:''}
       ${iq.next?'نسخه بعدی ساخته شد':''}
-      ${canW&&!iq.st&&!iq.prev?`<button type="button" class="btn s d" data-del="${esc(iq.id)}" style="margin-top:10px">حذف استعلام</button>`:''}</div>`:''}</div>`; }
+      </div>`:''}</div>`; }
 function drawAll(){ const A=all().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const O=A.filter(x=>!x.st||x.st==='wait'||(x.st==='ok'&&!x.inList&&daysSince(x.dec&&x.dec.at||x.date)<15)), C=A.filter(x=>!O.includes(x));
   O.sort((a,b)=>(b.st==='wait'?1:0)-(a.st==='wait'?1:0));
@@ -426,7 +427,25 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('button');
     return;
   }
   if(b.classList.contains('h')){ if(isOpenIq(id)){ OPEN.delete(id); SHUT.add(id); } else { SHUT.delete(id); OPEN.add(id); } drawAll(); return; }
-  if(b.hasAttribute('data-ix')){ const iid=b.closest('[data-ie]').dataset.ie; save(A=>{ const iq=A.find(x=>x.id===id); if(!iq||iq.st||iq.items.length<2) return; iq.items=iq.items.filter(x=>x.id!==iid); iq.quotes.forEach(q=>{ if(q.prices) delete q.prices[iid]; if(q.lt) delete q.lt[iid]; }); }); return; }
+  if(b.hasAttribute('data-ix')){
+    const iid=b.closest('[data-ie]').dataset.ie;
+    const item=current.items.find(x=>x.id===iid);
+    if(!item||!confirm('«'+item.t+'» و قیمت‌های آن از این پیش‌نویس حذف شود؟')) return;
+    save(A=>{
+      const iq=A.find(x=>x.id===id);
+      if(!iq||iq.st||iq.items.length<2||JSON.stringify(iq)!==JSON.stringify(current)) return;
+      // Previously approved box requests stay reserved. Carry their open balance forward.
+      if(iq.prev&&item.bx&&A.some(x=>x.st==='ok'&&x.items.some(t=>t.bx===item.bx))){
+        (iq.omitted??=[]).push(item);
+      }
+      iq.items=iq.items.filter(x=>x.id!==iid);
+      for(const q of iq.quotes){
+        for(const field of ['prices','lt','qty']) if(q[field]) delete q[field][iid];
+      }
+      iq.quotes=iq.quotes.filter(q=>iq.items.some(it=>lineTot(it,q)>0));
+    });
+    return;
+  }
   if(b.dataset.qe){ const iq=all().find(x=>x.id===id), Q=iq&&iq.quotes.find(x=>x.id===b.dataset.qe), f=card.querySelector('[data-qf]'); if(!Q||!f||iq.st) return;
     const d=card.querySelector('details.ed'); if(d) d.open=true; f.dataset.edit=Q.id; f.classList.add('edit'); f.querySelector('[data-qh]').textContent='ویرایش پیش‌فاکتور '+Q.sup;
     f.querySelector('[data-k=sup]').value=Q.sup||''; f.querySelector('[data-k=date]').value=Q.date||TODAY; f.querySelector('[data-k=note]').value=Q.note||'';
@@ -473,8 +492,20 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('button');
 /* انتخاب فروشنده هر قلم با زدن روی قیمت (فقط مدیر، در حال تصمیم) */
 function say_q(id,t,bad){ const m=document.querySelector(`[data-qm="${CSS.escape(id)}"]`); if(m){ m.textContent=t; m.className='msg'+(bad?' bad':' ok'); } }
 const armed=new Map();
-function armDel(b,id){ if(armed.get(id)){ armed.delete(id); const iq=all().find(x=>x.id===id); const F=files(); (iq?iq.quotes:[]).forEach(q=>{ if(q.fid) delete F[q.fid]; }); put(FK,F); save(A=>{ const i=A.findIndex(x=>x.id===id); if(i>-1) A.splice(i,1); }); return; }
-  armed.set(id,1); const t0=b.textContent; b.textContent='حذف؟ دوباره بزنید'; b.classList.add('armed'); setTimeout(()=>{ armed.delete(id); if(b.isConnected){ b.textContent=t0; b.classList.remove('armed'); } },5000); }
+function armDel(b,id){
+  if(armed.get(id)===b){
+    armed.delete(id);
+    // Detach the draft in the same write. Existing orphan cleanup keeps shared files.
+    save(A=>{
+      const i=A.findIndex(x=>x.id===id);
+      if(i<0||A[i].st||A[i].next||!canWT(TAB)) return;
+      const previous=A.find(x=>x.id===A[i].prev);
+      if(previous?.next===id) delete previous.next;
+      A.splice(i,1);
+    });
+    return;
+  }
+  armed.set(id,b); const t0=b.textContent; b.textContent='حذف؟ دوباره بزنید'; b.classList.add('armed'); setTimeout(()=>{ armed.delete(id); if(b.isConnected){ b.textContent=t0; b.classList.remove('armed'); } },5000); }
 $('fvX').addEventListener('click',()=>{ $('fv').hidden=true; });
 document.addEventListener('input',e=>{ if(e.target.classList&&e.target.classList.contains('dt')) maskDate(e.target); });
 /* پاک‌سازی: پیوست استعلام‌هایی که ۶۰ روز پیش تصمیم گرفته شده‌اند */
