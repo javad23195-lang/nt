@@ -92,10 +92,20 @@ const ago=n=>J(new Date(Date.now()-n*864e5));
   await f.click('#qTyp [data-t=svc]');
   for(const name of ['فیلتر نمونه','روغن نمونه']){
     await f.fill('#qItem',name); await f.fill('#qQty','۲٫۵');
+    if(name==='روغن نمونه'){
+      const before=JSON.stringify(await OUT());
+      await p.reload(); await p.waitForFunction(()=>window.ntSync&&window.ntQr);
+      await p.addStyleTag({content:'.sydlg,.sybd,#ntPin,#ntSp{display:none!important}'}); await p.evaluate(()=>{ window.ntLocked=false; document.body.classList.remove('ntlocked','ntpin'); try{ ntBoot(); }catch(e){} }); await sleep(800);
+      await unit('wh');
+      await f.click(".tab[data-p=out]");
+      ok(await f.locator('[data-drop]').count()===1 && await f.inputValue('#qItem')===name && await f.inputValue('#qQty')==='۲٫۵' && await f.inputValue('#qDev')==='دستگاه نمونه' && await f.getAttribute('[data-t=svc]','aria-pressed')==='true' && before===JSON.stringify(await OUT()),'recover staged and unfinished lines without submitting');
+      if(fails) throw Error('draft recovery test failed');
+    }
     await f.click('#addLine');
   }
   await f.click('#qGo');
   await unit('nt');
+  ok(await p.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith('wh305-draft:'))),'submitted draft cleared');
   const sheet=f.locator('.sheet305').filter({hasText:'دستگاه نمونه'});
   ok(await sheet.locator('[data-include]').count()===2,'oil change grouped');
   await sheet.locator('[data-include]').last().uncheck();

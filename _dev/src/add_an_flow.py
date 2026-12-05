@@ -129,6 +129,64 @@ const sec=()=>{ try{ return (S()&&S().mySec&&S().mySec())||''; }catch(e){ return
 const keeper=()=>P()?.ntWs?.cur==='wh'||(sec()==='anbar'&&!S()?.mySecs?.().includes('pm'));
 const slip=r=>JSON.stringify([r.batch||r.id,r.dev,r.date,!!r.svc]);
 let staged=[];
+let draftKey='', saved=null, ready=false;
+const note=document.createElement('div'), discard=document.createElement('button');
+note.setAttribute('role','status'); discard.type='button'; discard.hidden=true;
+discard.textContent='پاک کردن پیش‌نویس';
+$('qMsg').before(note,discard);
+function ownerKey(){
+  const cfg=JSON.parse(localStorage.getItem('ntsync_cfg_v1')||'{}');
+  return 'wh305-draft:'+JSON.stringify([cfg.d||'',cfg.uid||'']);
+}
+function restoreDraft(){
+  if(!keeper()||!canW()) return;
+  try{
+    const key=ownerKey();
+    if(key===draftKey) return;
+    if(draftKey){staged=[];qReset();setDev('');qTyp='msr';typSync();drawStaged();qMsg('');}
+    ready=false;draftKey=key;note.textContent='';discard.hidden=true;
+    saved=localStorage.getItem(key);
+    if(saved){
+      const d=JSON.parse(saved);
+      if(!Array.isArray(d.lines)||d.lines.some(x=>!x||!x.id)) throw Error();
+      if(d.lines.some(line=>outRows.some(row=>row.id===line.id))){
+        discard.hidden=false;ready=true;
+        note.textContent='این برگه در ثبت‌های قبلی دیده شد. پیش از پاک کردن پیش‌نویس، ثبت‌های من را بررسی کنید.';
+        return;
+      }
+      staged=d.lines;setDev(d.dev);qTyp=d.typ;typSync();
+      $('qDate').value=d.date;$('qItem').value=d.item;$('qQty').value=d.qty;
+      if(d.pick) pickItem({...d.pick,q:null});
+      drawStaged();discard.hidden=false;
+      note.textContent='پیش‌نویس برگشت. تاریخ و اقلام را بررسی کنید. هنوز به نت ارسال نشده است.';
+    }
+    ready=true;
+  }catch(e){note.textContent='پیش‌نویس خوانده نشد. صفحه را دوباره باز کنید.';}
+}
+function currentDraft(){
+  try{if(ready&&ownerKey()===draftKey&&localStorage.getItem(draftKey)===saved)return true;}catch(e){}
+  note.textContent='پیش‌نویس تغییر کرده یا در دسترس نیست. قبل از باز کردن دوباره، اطلاعات فرم را یادداشت کنید.';
+  return false;
+}
+function persistDraft(clear=false){
+  if(qEdit||!keeper()||!canW()||!currentDraft())return;
+  try{
+    const d={dev:$('qDev').value,date:$('qDate').value,typ:qTyp,item:$('qItem').value,qty:$('qQty').value,pick:qPick,lines:staged};
+    const value=clear?null:JSON.stringify(d);
+    if(value) localStorage.setItem(draftKey,value);else localStorage.removeItem(draftKey);
+    saved=value;discard.hidden=!value;
+    note.textContent=value?'پیش‌نویس روی این دستگاه ذخیره شد. هنوز به نت ارسال نشده است.':'';
+  }catch(e){note.textContent='ذخیره پیش‌نویس روی دستگاه ناموفق بود. صفحه را نبندید.';}
+}
+discard.onclick=()=>{
+  if(!currentDraft()||!confirm('فقط پیش‌نویس این برگه پاک شود؟'))return;
+  persistDraft(true);if(saved)return;
+  staged=[];qReset();setDev('');qTyp='msr';typSync();drawStaged();qMsg('');
+};
+$('qkCard').addEventListener('input',()=>persistDraft());
+$('qkCard').addEventListener('click',e=>{if(e.target.closest('[data-dv],[data-t],[data-i],[data-drop]'))persistDraft();});
+$('qkCard').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='qItem')persistDraft();});
+
 const lat=s=>String(s==null?'':s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const nk=s=>norm(lat(s)).replace(/\s+/g,'');
 const uid=()=>'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -164,7 +222,7 @@ function drawStaged(){
 }
 $('staged').onclick=e=>{if(e.target.dataset.drop!=null){staged.splice(+e.target.dataset.drop,1);drawStaged();}};
 $('addLine').onclick=()=>qSave(true);
-function qSave(more){ if(!canW()||!keeper()){ qMsg('اجازه ثبت در انبار را ندارید','bad'); return; }
+function qSave(more){ if(!currentDraft())return; if(!canW()||!keeper()){ qMsg('اجازه ثبت در انبار را ندارید','bad'); return; }
   const dev=String($('qDev').value||'').trim(), name=String($('qItem').value||'').trim(), qty=Number(lat($('qQty').value).replace(/٫/g,'.').replace(/٬/g,''));
   if(!dev){ qMsg('دستگاه یا محل مصرف را انتخاب کنید','bad'); return; }
   const finish=more!==true&&staged.length&&!name&&!$('qQty').value;
@@ -182,7 +240,7 @@ function qSave(more){ if(!canW()||!keeper()){ qMsg('اجازه ثبت در ان�
   if(!r){
     if(!finish) staged.push(rec);
     if(more===true){
-      qReset(); qMsg(''); $('qDate').value=dt.s; drawStaged(); $('qItem').focus(); return;
+      qReset(); qMsg(''); $('qDate').value=dt.s; drawStaged(); persistDraft(); $('qItem').focus(); return;
     }
     const batch=uid();
     for(const row of staged){
@@ -190,11 +248,19 @@ function qSave(more){ if(!canW()||!keeper()){ qMsg('اجازه ثبت در ان�
       setTyp(row,qTyp);
       outRows.push(row);
     }
-    staged=[];drawStaged();
-  }
-  render(); qMsg((r?'اصلاح شد: ':'ثبت شد: ')+dev+' · اعلام به نت پس از همگام‌سازی','ok'); qReset(); try{ $('qItem').focus(); }catch(e){} }
+    try{
+      render();
+      const ids=new Set(JSON.parse(localStorage.getItem('nt_anbar_out_v1')).rows.map(x=>x.id));
+      if(!staged.every(x=>ids.has(x.id)))throw Error();
+    }catch(e){
+      ready=false;
+      return qMsg('ثبت نهایی تأیید نشد. پیش از تلاش دوباره، ثبت‌های من را بررسی کنید.','bad');
+    }
+    staged=[];drawStaged();persistDraft(true);
+  }else render();
+  qMsg((r?'اصلاح شد: ':'ثبت شد: ')+dev+' · اعلام به نت پس از همگام‌سازی','ok'); qReset(); try{ $('qItem').focus(); }catch(e){} }
 function qLoad(r){
-  if(staged.length) return qMsg('ابتدا برگه باز را ثبت کنید','bad');
+  if(saved||staged.length) return qMsg('ابتدا پیش‌نویس را ثبت یا پاک کنید','bad');
   $('addLine').hidden=true; qEdit=r.id; setDev(r.dev||''); $('qItem').value=r.item||''; const L=cat().filter(x=>nk(x.n)===nk(r.item)); qPick=L[0]||null; if(qPick) pickItem(qPick);
   $('qQty').value=r.qty||''; $('qDate').value=r.date||todayKey(); qTyp=typOf(r)==='svc'?'svc':'msr'; typSync(); $('qGo').textContent='ذخیره اصلاح'; $('qCancel').hidden=false; qMsg('');
   try{ $('qkCard').scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} }
@@ -239,7 +305,7 @@ function mnDraw(){ const card=$('mnCard'); if(!card) return; const who=me(); con
   $('mnList').innerHTML=L.length?L.map(r=>{ const st=r.back?`<span class="pill r">برگشت: ${esc(r.back.t||'')}</span>`:(String(r.doc||'').trim()?`<span class="pill g">${r.voucherDoc===r.doc?"حواله صادر شد · ":""}سند ${esc(fa(r.doc))}</span>`:(r.svc&&!r.batch?'<span class="pill n">سرویس</span>':(r.rep?'<span class="pill n">نت</span>':'<span class="pill">منتظر سندپرداز</span>')));
     const ed=!String(r.doc||'').trim(); return `<div class="mn" data-id="${esc(r.id)}"><div class="tx">${esc(r.item||'')} — ${esc(fa(r.qty||''))} ${esc(uOf(r))}<small>${esc(r.dev||'')}، ${esc(fa(r.date||''))}</small>${ed?`<div class="ac"><button type="button" data-ed>${r.back?'اصلاح و فرستادن دوباره':'اصلاح'}</button><button type="button" class="del" data-del>حذف</button></div>`:''}</div>${st}</div>`; }).join(''):'<p class="sub">هنوز مصرفی ثبت نکرده‌اید.</p>';
   $('mnList').querySelectorAll('[data-del]').forEach(b=>armButton(b,'حذف','دوباره بزنید',()=>{ const id=b.closest('[data-id]').dataset.id; const k=outRows.findIndex(r=>r.id===id); if(k>-1&&canW()&&keeper()&&!outRows[k].doc) outRows.splice(k,1); render(); say('حذف شد'); },5000)); }
-function flowDraw(){ try{ devChips(); }catch(e){} try{ pdDraw(); }catch(e){} try{ mnDraw(); }catch(e){} try{ stAtDraw(); }catch(e){}
+function flowDraw(){ restoreDraft(); try{ devChips(); }catch(e){} try{ pdDraw(); }catch(e){} try{ mnDraw(); }catch(e){} try{ stAtDraw(); }catch(e){}
   const q=$('qkCard'); if(q) q.hidden=!canW()||!keeper();
   if(!keeper()) $('mnCard').hidden=true;
   voucherDraw();
