@@ -93,6 +93,12 @@ const CSS=`
 }
 #ntWs .wb{border:1px solid #DAD5CC;border-radius:22px;background:#fff;color:#1B2430;overflow:hidden}
 #ntWs .wb.last{border-color:#E6A52E;box-shadow:inset 0 0 0 1px #E6A52E}
+@media (hover:hover) and (pointer:fine){
+  #ntWs .wc{pointer-events:none}
+  #ntWs .wb{pointer-events:auto}
+  #ntWs .wc:hover .wb.last:not(:hover){border-color:#DAD5CC;box-shadow:none}
+  #ntWs .wb:hover{border-color:#E6A52E;box-shadow:inset 0 0 0 1px #E6A52E}
+}
 #ntWs .wh{display:flex;align-items:flex-start;gap:14px;padding:20px 20px 0}
 #ntWs .wh .tx{flex:1;min-width:0;text-align:end}
 #ntWs .wh .lt{display:block;color:#8A5A00;font-size:.82rem;font-weight:900;margin-bottom:2px}
