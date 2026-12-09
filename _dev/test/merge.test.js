@@ -101,4 +101,21 @@ eq(bad,0,'۳۰۰ ترکیب تصادفی افزودن/حذف: نتیجه دقی�
   const r=m({nt_anbar_out_v1:{rows:[X(1,0),X(2,1)]}},{nt_anbar_out_v1:{rows:[X(0,0,{item:'فیلتر'}),X(1,1,{doc:'55'}),X(2,2)]}},{nt_anbar_out_v1:{rows:[X(1,5,{doc:'55'}),X(2,6)]}});
   eq(r.nt_anbar_out_v1.rows.length,3,'__i متفاوت در دو سیستم: ردیف‌ها تکراری نمی‌شوند');
   eq(r.nt_anbar_out_v1.rows.some(x=>'__i' in x),false,'__i در نتیجه ادغام نیست'); }
+{
+ const old={dev:'A',y:1405,m:1,d:2,sys:'motor',desc:'initial',state:'open'};
+ const pack=(...rows)=>({nt_moshkel_v1:{rows}});
+ for(const legacy of [false,true]){
+  const caseRef=legacy?JSON.stringify(['A',1405,1,2,'motor','initial']):'mk-test';
+  const base=legacy?old:{...old,caseRef};
+  const left={...base,desc:'edited',caseRef},right={...base,state:'closed',caseRef};
+  for(const [a,b] of [[left,right],[right,left]]){
+   const rows=m(pack(base),pack(a),pack(b)).nt_moshkel_v1.rows;
+   eq(rows.length,1,'one issue after concurrent edits');
+   eq([rows[0].desc,rows[0].state,rows[0].caseRef],['edited','closed',caseRef],'both edits survive');
+  }
+ }
+ const a={...old,caseRef:'a'},b={...old,caseRef:'b'};
+ eq(m(pack(),pack(a),pack(b)).nt_moshkel_v1.rows.length,2,'distinct issues remain separate');
+ eq(m(pack(old,old),pack(old,old,a),pack(old,old,b)).nt_moshkel_v1.rows.length,4,'ambiguous legacy rows retained');
+}
 console.log(fails?`\n${fails} مورد ناموفق`:'\nهمه موارد موفق'); process.exit(fails?1:0);

@@ -69,6 +69,14 @@ const LABEL={nt_lists_v1:'فهرست‌های پایه',nt_kbox_ph_v1:'عکس ق
 const IDF={nt_daftar_v1:e=>(e && typeof e==='object' && e.dev && e.date)?e.dev+'|'+e.date:null};
 /* درخواست خرید: شناسه ردیف = id، یا برای ردیف قدیمی بدون id، اثر متن آن (مثل kHash در درخواست خرید). ردیف یکسان: #۲، #۳ … */
 function ntRowHash(x){ let h=0x811c9dc5; for(let i=0;i<x.length;i++){ h^=x.charCodeAt(i); h=Math.imul(h,16777619); } return 'h'+(h>>>0).toString(36)+x.length.toString(36); }
+// Match the daily workbench's legacy key on the first edit.
+// idsOf falls back to the existing list merge for ambiguous keys.
+IDF.nt_moshkel_v1=e=>{
+  if(!e || typeof e!=='object' || Array.isArray(e))return null;
+  if(typeof e.caseRef==='string' && e.caseRef)return e.caseRef;
+  if(e.dev && e.desc)return JSON.stringify([e.dev,e.y,e.m,e.d,e.sys,e.desc]);
+  return null;
+};
 IDF.nt_kharid9_v1=e=>(e && typeof e==='object' && !Array.isArray(e))?((typeof e.id==='string'&&e.id)?e.id:{h:ntRowHash(JSON.stringify(e))}):null;
 /* زمان‌ها (میلی‌ثانیه) — gap: کم‌ترین فاصله دو ارسال (محدودیت GitHub) */
 const T={pinIdle:1800000,deb:3000,gap:40000,maxWait:60000,tick:3000,poll:180000,pollW:20000,busy:20000,maxDefer:180000,refocus:30000,retry:60000,squash:30,seen:900000,seenMin:60000};
