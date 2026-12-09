@@ -72,5 +72,5 @@ function work(from,to){ const tv=LS('nt_tavaqof_v1')||{}, out=[];
   Object.keys(tv).forEach(k=>{ const [d,sh]=k.split('|'), day=nd(d); if(sh!=='اضافه' || !day || day<from || day>to) return;
     ((tv[k]&&tv[k].work)||[]).forEach(w=>{ if(!w||!w.dev) return; out.push({day,dev:w.dev,from:w.from||'',to:w.to||'',min:w.to?dur(w.from,w.to):null,by:w.by||''}); }); });
   return out.sort((a,b)=>a.day.localeCompare(b.day)||(mins(a.from)??0)-(mins(b.from)??0)); }
-window.ntStops={TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
+window.ntStops={dnum,mins,TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
 })();
