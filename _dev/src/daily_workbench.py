@@ -115,7 +115,9 @@ function shiftText(){
  const day=key();if(!day)return '';
  const c=cur(), tasks=(c.tasks||[]).filter(t=>inScope(t.dev));
  const faults=allFaults(c).filter(f=>inScope(f.dev));
- if(!tasks.length&&!faults.length)return '';
+ const stops=(!parent.ntSync||parent.ntSync.canSee('توقف شیفت'))
+  ? (parent.ntStops?.openShiftOn?.(day)||[]).filter(s=>inScope(s.dev)) : [];
+ if(!tasks.length&&!faults.length&&!stops.length)return '';
  const n=x=>x.toLocaleString('fa-IR');
  const status=t=>staOf(t)||'بدون وضعیت';
  const counts=new Map();
@@ -134,6 +136,8 @@ function shiftText(){
  }
  if(faults.length)lines.push('','خرابی‌های ثبت‌شده ('+n(faults.length)+')');
  faults.forEach((f,i)=>lines.push(n(i+1)+'. '+[f.dev,f.sys,f.fdesc,f.pri].filter(Boolean).join(' — ')));
+ if(stops.length)lines.push('','توقف‌های باز در تاریخ گزارش ('+n(stops.length)+')');
+ stops.forEach((s,i)=>lines.push(n(i+1)+'. '+[s.dev,s.cause,'شروع '+s.day,s.from,s.sh].filter(Boolean).join(' — ')));
  return lines.join('\n');
 }
 function showShift(){

@@ -72,5 +72,15 @@ function work(from,to){ const tv=LS('nt_tavaqof_v1')||{}, out=[];
   Object.keys(tv).forEach(k=>{ const [d,sh]=k.split('|'), day=nd(d); if(sh!=='اضافه' || !day || day<from || day>to) return;
     ((tv[k]&&tv[k].work)||[]).forEach(w=>{ if(!w||!w.dev) return; out.push({day,dev:w.dev,from:w.from||'',to:w.to||'',min:w.to?dur(w.from,w.to):null,by:w.by||''}); }); });
   return out.sort((a,b)=>a.day.localeCompare(b.day)||(mins(a.from)??0)-(mins(b.from)??0)); }
-window.ntStops={TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
+/** توقف‌هایی که در پایان تاریخ گزارش هنوز باز بوده‌اند. */
+function openShiftOn(date){
+  const day=nd(date);
+  if(!day) return [];
+  return list('1300/01/01',day,{shift:true,prog:false}).filter(s=>{
+    if(!s.to) return true;
+    const endDay=nd(s.toD);
+    return !!endDay && endDay>day;
+  });
+}
+window.ntStops={openShiftOn,TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
 })();
