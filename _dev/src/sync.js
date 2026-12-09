@@ -1256,8 +1256,23 @@ async function bkShow(){
     box.querySelectorAll('[data-bk]').forEach(b=>{ const x=L[+b.dataset.bk]; armEl(b,'ثبت‌های بعد از آن از بین می‌رود. دوباره بزنید',()=>bkRestore(x)); });
   }catch(e){ box.innerHTML='<small>'+esc(errText(e))+'</small>'; }
 }
-async function bkTag(kind){ const sha=st().sha; if(!/^[0-9a-f]{40}$/.test(sha||'')) throw new Error('HTTP');
-  const r=await gh(`${repoPath()}/git/refs`,{method:'POST',auth:true,body:{ref:'refs/tags/'+bkName(kind),sha}}); if(!r.ok && r.status!==422) throw await bad(r); }
+function requireBackupSync(){
+  if(phase!=='ok'||busy||waiting||conflict||hashOf(outgoing(collect(),baseGet()||{}))!==st().hash)
+    throw {text:'همگام‌سازی کامل نشده است. ابتدا وضعیت اتصال و تغییرات ارسال‌نشده را بررسی کنید.'};
+}
+async function bkTag(kind){
+  requireBackupSync();
+  const sha=st().sha,name=bkName(kind);
+  if(!/^[0-9a-f]{40}$/.test(sha||'')||await getRef()!==sha)throw {text:'نسخه مشترک تأیید نشد. دوباره همگام کنید.'};
+  const r=await gh(repoPath()+'/git/refs',{method:'POST',auth:true,body:{ref:'refs/tags/'+name,sha}});
+  if(!r.ok&&r.status!==422)throw await bad(r);
+  const check=await gh(repoPath()+'/git/ref/tags/'+name,{auth:true});
+  if(!check.ok|| (await check.json()).object?.sha!==sha)
+    throw {text:'پشتیبان این نسخه تأیید نشد. یک دقیقه دیگر دوباره تلاش کنید.'};
+  requireBackupSync();
+  if(st().sha!==sha||await getRef()!==sha)throw {text:'نسخه مشترک تغییر کرد. دوباره همگام کنید.'};
+  requireBackupSync();
+}
 async function bkNow(){
   lock(true); msg('در حال گرفتن پشتیبان…');
   try{ await sync({force:true}); if(phase==='err'||phase==='off') throw Object.assign(new Error('X'),{text:note});
@@ -1276,9 +1291,11 @@ async function bkRestore(x){
     const keys=pick(o.keys), cur=collect();
     Object.keys(cur).forEach(k=>{ if(!(k in keys) || QUIET[k]) keys[k]=cur[k]; });
     Object.keys(QUIET).forEach(k=>{ if(!(k in cur)) delete keys[k]; });
-    try{ await bkTag('pre'); }catch(e){}
+    await bkTag('pre');
+    if(hashOf(cur)!==hashOf(collect()))throw {text:'اطلاعات هنگام آماده‌سازی تغییر کرد. بازیابی انجام نشد.'};
     if(!applyKeys(keys,{now:true,keepPrev:true})) throw Object.assign(new Error('X'),{text:'دوباره امتحان کنید'});
     await sync({force:true}); if(phase==='err'||phase==='off') throw Object.assign(new Error('X'),{text:note});
+    requireBackupSync();
     lock(false); msg('برگردانده شد: '+bkLabel(x.n)+'. سیستم‌های دیگر در همگام‌سازی بعدی همین را می‌گیرند.'); bkShow();
   }catch(e){ lock(false); msg(e.text||errText(e),true); }
 }
@@ -1566,7 +1583,11 @@ function pinShow(kind){
     }
     if(pinBad(v1)){ pinShake(el); m('رمز باید ۴ تا ۶ رقم باشد و ساده نباشد (مثل ۱۱۱۱ یا ۱۲۳۴ نباشد).'); return; }
     if(v1!==v2){ pinShake(el); m('رمز و تکرار آن یکی نیست'); return; }
-    b.disabled=true; const salt=newSalt(); const h=await pinHash(v1,salt); lsSet(PINK,{s:salt,h,f:0});
+    b.disabled=true;
+    try{
+      const salt=newSalt(),h=await pinHash(v1,salt);
+      if(!lsSet(PINK,{s:salt,h,f:0})||pinGet()?.h!==h||pinGet()?.s!==salt)throw new Error('PIN_SAVE');
+    }catch(e){b.disabled=false;m('ذخیره رمز تأیید نشد. حافظه مرورگر را بررسی و دوباره تلاش کنید.');return;}
     pinMark(); pinLocked=false; pinFx(el); el.hidden=true; el.innerHTML=''; document.body.classList.remove('ntpin');
     toast(kind==='change'?'رمز ورود عوض شد':'رمز ورود ساخته شد');
   });
