@@ -52,10 +52,28 @@ function focusPending(){
  sessionStorage.removeItem('ntPendingFocus');
  const id=sessionStorage.getItem('ntPendingId');sessionStorage.removeItem('ntPendingId');
  const row=Array.from(card.querySelectorAll('[data-id]')).find(x=>x.dataset.id===id);
- if(row){row.scrollIntoView({block:'center'});row.animate([{outline:'3px solid orange'},{outline:'3px solid transparent'}],3500)}
+ if(row){const target=row.closest('.sheet305')||row;try{parent.ntWarehouseNotice?.markRead(id)}catch(e){} target.scrollIntoView({block:'center'});target.animate([{outline:'3px solid orange'},{outline:'3px solid transparent'}],3500)}
  else alert('قلم انتخاب‌شده در فهرست فعلی نیست');
 }
 setInterval(()=>{if(sessionStorage.getItem('ntPendingFocus'))focusPending()},500);
+function noticeControls(){
+ const api=parent.ntWarehouseNotice,state=api?.viewState();
+ let el=$('ntWhNotice');
+ if(!state?.can){if(el)el.style.display='none';return;}
+ if(!el){
+  el=document.createElement('div');el.id='ntWhNotice';el.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0';
+  el.innerHTML='<button type="button" class="btn" data-toggle>فعال‌کردن اعلان ویندوز</button><button type="button" class="btn" data-unread hidden></button><span role="status" data-info></span>';
+  $('pdList').before(el);
+  el.querySelector('[data-toggle]').onclick=async()=>{el.querySelector('[data-info]').textContent=await api.toggle();noticeControls();};
+  el.querySelector('[data-unread]').onclick=()=>api.openLatest();
+ }
+ el.style.display='flex';
+ el.querySelector('[data-toggle]').textContent=state.enabled?'خاموش‌کردن اعلان ویندوز':'فعال‌کردن اعلان ویندوز';
+ const b=el.querySelector('[data-unread]');b.hidden=!state.enabled||!state.unread;
+ b.textContent='آخرین برگهٔ دیده‌نشده ('+state.unread.toLocaleString('fa-IR')+')';
+}
+window.addEventListener('load',noticeControls);
+setInterval(()=>{if(window.frameElement?.classList.contains('on'))noticeControls()},1500);
 function pdDraw(){""")
 
 patch("ثبت مشکلات", "function render(){", r"""
