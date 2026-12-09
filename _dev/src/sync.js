@@ -1539,6 +1539,12 @@ function pinDeco(el){ try{
 }catch(e){} }
 /** رمز اشتباه: کارت می‌لرزد */
 function pinShake(el){ const b=el.querySelector('.pinbox'); if(!b) return; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); }
+function pinWait(o){
+  const sec=((o&&o.u)||0)-Date.now();
+  if(sec<=0)return '';
+  const n=Math.ceil(sec/1000);
+  return 'ورود موقتاً قفل است. '+fa(Math.floor(n/60))+' دقیقه و '+fa(n%60)+' ثانیه دیگر تلاش کنید. اطلاعات این دستگاه حفظ شده است.';
+}
 function pinShow(kind){
   pinLocked = kind!=='change'; if(pinLocked) document.body.classList.add('ntpin');
   let el=$('ntPin'); if(!el){ el=document.createElement('div'); el.id='ntPin'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); document.body.appendChild(el); }
@@ -1555,9 +1561,16 @@ function pinShow(kind){
     <button type="button" class="go" id="pinGo">${kind==='ask'?'ورود':'ذخیره'}</button>
     ${kind==='ask'?`<button type="button" class="lnk" id="pinForgot">رمز را فراموش کرده‌ام</button><div id="pinFg" hidden>
       <small>${admin?'این سیستم، سیستم مدیر است. با «قطع اتصال» اطلاعات این سیستم پاک می‌شود؛ بعد با «بازیابی سیستم مدیر» (نام مخزن، کلید و رمز اطلاعات) دوباره وصل شوید.':'از مدیر کد اتصال تازه بگیرید. با «قطع اتصال» اطلاعات این سیستم پاک می‌شود (اطلاعات مشترک می‌ماند)؛ بعد با کد تازه وصل شوید و رمز تازه بسازید.'}</small>
-      <button type="button" class="warn" id="pinWipe">قطع اتصال این سیستم</button></div>`:''}
+      <button type="button" class="warn" id="pinWipe">قطع اتصال این سیستم</button><small>هشدار: ثبت‌های ارسال‌نشده با قطع اتصال از این دستگاه حذف می‌شوند.</small></div>`:''}
     ${kind==='change'?'<button type="button" id="pinCancel">انصراف</button>':''}</div>`;
   const m=t=>{ const b=$('pinMsg'); b.textContent=t||''; b.className='symsg'+(t?' bad':''); };
+  if(P&&pinWait(P)){
+    m(pinWait(P));
+    const msg=$('pinMsg'),timer=setInterval(()=>{
+      if(!msg.isConnected||!pinWait(P)){clearInterval(timer);if(msg.isConnected)m('');return}
+      m(pinWait(P));
+    },1000);
+  }
   const f=$(kind==='new'?'pin1':'pin0'); try{ f.focus(); }catch(e){}
   pinIn(el); pinDeco(el);
   el.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{ const k=el.querySelector('.pinlk'); if(k){ k.classList.remove('tick'); void k.getBoundingClientRect(); k.classList.add('tick'); } }));
@@ -1570,15 +1583,25 @@ function pinShow(kind){
     const v0=pinNorm(($('pin0')||{}).value||''), v1=pinNorm(($('pin1')||{}).value||''), v2=pinNorm(($('pin2')||{}).value||'');
     if(kind!=='new'){
       const o=pinGet(); if(!o){ pinShow('new'); return; }
-      if(o.u && Date.now()<o.u){ m('چند رمز اشتباه زده شد. '+fa(Math.ceil((o.u-Date.now())/1000))+' ثانیه صبر کنید.'); return; }
-      b.disabled=true; let good=false; try{ good=(await pinHash(v0,o.s))===o.h; }catch(e){} b.disabled=false;
+      if(pinWait(o)){m(pinWait(o));return}
+      b.disabled=true; let good;
+      try{good=(await pinHash(v0,o.s))===o.h}
+      catch(e){m('بررسی رمز ممکن نشد. دوباره تلاش کنید.');return}
+      finally{b.disabled=false}
+      if(!b.isConnected)return;
+      const latest=pinGet();
+      if(!latest||latest.s!==o.s||latest.h!==o.h||pinWait(latest)){pinShow(kind);return}
       if(!good){
-        o.f=(o.f||0)+1; if(o.f%5===0) o.u=Date.now()+60000; lsSet(PINK,o);
-        if(o.f>=10){ m('۱۰ بار رمز اشتباه. اطلاعات این سیستم پاک می‌شود.'); setTimeout(revoke,1200); return; }
-        m(o.f%5===0?'۵ بار رمز اشتباه. یک دقیقه صبر کنید.':'رمز درست نیست. ('+fa(10-o.f)+' بار دیگر تا قطع اتصال)');
+        latest.f=(latest.f||0)+1;
+        const minutes=latest.f>=15?60:latest.f>=10?15:latest.f===5?1:0;
+        latest.u=Date.now()+minutes*60000;
+        if(!lsSet(PINK,latest)){m('ثبت تلاش ناموفق ممکن نشد. حافظه مرورگر را بررسی کنید.');return}
+        if(minutes){pinShow(kind);return}
+        m('رمز درست نیست. اطلاعات این دستگاه حفظ شده است.');
         pinShake(el); const i=$('pin0'); if(i){ i.value=''; i.focus(); } return;
       }
-      o.f=0; delete o.u; lsSet(PINK,o);
+      latest.f=0; delete latest.u;
+      if(!lsSet(PINK,latest)){m('ثبت وضعیت ورود ممکن نشد. حافظه مرورگر را بررسی کنید.');return}
       if(kind==='ask'){ pinMark(); pinLocked=false; pinFx(el); el.hidden=true; el.innerHTML=''; document.body.classList.remove('ntpin'); return; }
     }
     if(pinBad(v1)){ pinShake(el); m('رمز باید ۴ تا ۶ رقم باشد و ساده نباشد (مثل ۱۱۱۱ یا ۱۲۳۴ نباشد).'); return; }
