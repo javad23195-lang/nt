@@ -182,6 +182,19 @@ let mKey='';
 const J=x=>JSON.stringify(x);
 const isArr=Array.isArray, isObj=x=>x && typeof x==='object' && !isArr(x);
 const clash=()=>{ if(!QUIET[mKey]) mergeNote[mKey]=(mergeNote[mKey]||0)+1; };
+let reviewIssues=false;
+function chooseIssueField(a,b,k){
+ if(!reviewIssues)throw new Error('ISSUE_CONFLICT');
+ if(myDevs() || !canWrite('nt_moshkel_v1') || ![a,b].every(x=>x.dev &&
+     (window.ntDept?window.ntDept.mine(x.dev):!cfg.uid)))throw new Error('ISSUE_SCOPE');
+ const label=({desc:'شرح',state:'وضعیت',sev:'اولویت',dev:'دستگاه',sys:'سیستم',cur:'اقدام'})[k]||k;
+ const answer=window.prompt(['دو تغییر متفاوت در یک پرونده',a.dev,[a.y,a.m,a.d].join('/'),a.desc,
+  label,'۱ ـ این دستگاه '+J(a[k]),'۲ ـ نسخه مشترک '+J(b[k]),
+  'عدد ۱ یا ۲ را وارد کنید. لغو، همگام‌سازی را به تعویق می‌اندازد.']);
+ if(['1','۱','١'].includes(answer))return a[k];
+ if(['2','۲','٢'].includes(answer))return b[k];
+ throw new Error('ISSUE_CONFLICT');
+}
 function merge3(b,l,r){
   const sl=J(l), sr=J(r);
   if(sl===sr) return l;
@@ -192,7 +205,13 @@ function merge3(b,l,r){
   if(isObj(l) && isObj(r)){
     const bo=isObj(b)?b:{}, out={};
     Object.keys(l).forEach(k=>{
-      if(k in r) out[k]=merge3(bo[k],l[k],r[k]);
+      if(k in r){
+        const issue=mKey==='nt_moshkel_v1' && (l.caseRef||r.caseRef||l.dev&&l.desc);
+        const scalar=x=>x===null||typeof x!=='object';
+        if(issue && scalar(l[k]) && scalar(r[k]) && J(l[k])!==J(r[k]) &&
+           J(bo[k])!==J(l[k]) && J(bo[k])!==J(r[k]))out[k]=chooseIssueField(l,r,k);
+        else out[k]=merge3(bo[k],l[k],r[k]);
+      }
       else if(!(k in bo) || J(l[k])!==J(bo[k])) out[k]=l[k];      // تازه در این سیستم، یا این سیستم تغییرش داده
     });
     Object.keys(r).forEach(k=>{
@@ -429,12 +448,15 @@ async function putFile(text,parent,force){
 }
 function errText(e){
   const c=e && e.message;
+  if(c==='ISSUE_CONFLICT')return 'یک فیلد خرابی دو مقدار متفاوت دارد. ارسال متوقف شد. برای انتخاب مقدار، تلاش دوباره را بزنید';
+  if(c==='ISSUE_SCOPE')return 'تداخل پرونده خارج از دسترسی شماست. با مدیر سامانه هماهنگ کنید';
   if(c==='NET')  return 'اینترنت قطع است یا GitHub باز نمی‌شود';
   if(c==='AUTH') return 'کلید دسترسی اشتباه است یا تاریخ آن تمام شده است';
   if(c==='PERM') return 'کلید دسترسی اجازه نوشتن در مخزن ندارد';
   if(c==='RATE') return 'GitHub موقتاً اجازه نمی‌دهد — چند دقیقه بعد دوباره امتحان می‌شود';
   if(c==='PASS') return 'رمز اطلاعات درست نیست';
   if(c==='BAD')  return 'پرونده اطلاعات مشترک خراب است';
+  if(c==='RESTORE_FAILED')return 'بازگردانی کامل نشد. ثبت جدید انجام ندهید و با مدیر سامانه تماس بگیرید';
   if(c==='FULL') return 'حافظه مرورگر پر است';
   return 'خطا در ارتباط با GitHub'+(e && e.status?' ('+e.status+')':'');
 }
@@ -494,20 +516,26 @@ function applyKeys(keys,opt){
     if((now-lastAct<T.busy || typing()) && now-deferSince<T.maxDefer) return false;
   }
   deferSince=0;
-  if(opt.keepPrev && total(cur)>0) lsSet(PREV,{at:Date.now(),keys:cur});
-  const write=()=>{
-    Object.keys(cur).forEach(k=>{ if(!(k in keys)) localStorage.removeItem(k); });
-    Object.keys(keys).forEach(k=>{ if(localStorage.getItem(k)!==keys[k]) localStorage.setItem(k,keys[k]); });
-  };
+  if(opt.keepPrev && total(cur)>0 && !lsSet(PREV,{at:Date.now(),keys:cur}))throw new Error('FULL');
+  const written=[];
   try{ localStorage.setItem('ntbak_lock',String(Date.now())); }catch(e){}
-  let ok=true;
-  try{ write(); }
-  catch(e){
-    try{ localStorage.removeItem(PREV); write(); }
-    catch(e2){ ok=false; try{ Object.keys(collect()).forEach(k=>localStorage.removeItem(k)); Object.keys(cur).forEach(k=>localStorage.setItem(k,cur[k])); }catch(e3){} }
-  }
-  try{ localStorage.removeItem('ntbak_lock'); }catch(e){}
-  if(!ok) throw new Error('FULL');
+  try{
+    // Undo only successful writes, in reverse order. Never clear unrelated records.
+    for(const k of Object.keys(changed)){
+      if(k in keys)localStorage.setItem(k,keys[k]);
+      else localStorage.removeItem(k);
+      written.push(k);
+    }
+  }catch(e){
+    let restored=true;
+    for(const k of written.reverse()){
+      try{
+        if(k in cur)localStorage.setItem(k,cur[k]);
+        else localStorage.removeItem(k);
+      }catch(err){restored=false;}
+    }
+    throw new Error(restored?'FULL':'RESTORE_FAILED');
+  }finally{try{localStorage.removeItem('ntbak_lock')}catch(e){}}
   try{ hit.forEach(i=>reloadFrame(i,true)); badges();
        if(hit.indexOf(0)<0 && frames[0].dataset.loaded) frames[0].contentWindow.postMessage({nt:'show'},'*');
        const mi=DOCS.findIndex(d=>d.name==='مدیریت'); if(mi>-1 && frames[mi] && frames[mi].dataset.loaded) frames[mi].contentWindow.postMessage({nt:'show'},'*'); }catch(e){}
@@ -568,7 +596,7 @@ function paint(){
   else if((m==='w' || m==='v') && phase==='off'){ show=true; bc='new'; bb='تلاش دوباره'; act=()=>sync({manual:true});
     bt=m==='w'?'اینترنت نیست. ثبت‌ها روی همین گوشی ذخیره می‌شود و وقتی اینترنت آمد، خودکار فرستاده می‌شود.'+(unsent()?' (ثبت ارسال‌نشده دارد)':'')
              :'اینترنت نیست. اطلاعات آخرین دریافت نشان داده می‌شود: '+fmtAt(s.at); }
-  else if((m==='w' || m==='v') && phase==='err'){ show=true; bc='err'; bt=(m==='w'?'همگام نشد — ':'دریافت نشد — ')+note+(m==='v'?'. اطلاعات نشان داده شده: '+fmtAt(s.at):''); bb='تلاش دوباره'; act=()=>sync({manual:true}); if(needCode){ bb='وارد کردن کد'; act=()=>viewJoin(''); } }
+  else if((m==='w' || m==='v') && phase==='err'){ show=true; bc='err'; bt=(m==='w'?'همگام نشد — ':'دریافت نشد — ')+note+(m==='v'?'. اطلاعات نشان داده شده: '+fmtAt(s.at):''); bb='تلاش دوباره'; act=()=>sync({manual:true,reviewIssues:true}); if(needCode){ bb='وارد کردن کد'; act=()=>viewJoin(''); } }
   else if((m==='w' || m==='v') && waiting){ show=true; bc='new'; bt='اطلاعات جدید رسید.'; bb='نمایش'; act=()=>sync({now:true}); }
   else if(m==='w' && tip){ show=true; bc='new'; bt=tip; bb='دیدم'; act=()=>{ tip=''; paint(); }; }
   else if(m==='v'){ show=true; bt='حالت مشاهده — آخرین اطلاعات: '+fmtAt(s.at)+(s.at?'':' (هنوز دریافت نشده)'); bb='تازه‌سازی'; act=()=>sync({manual:true}); }
@@ -627,7 +655,11 @@ async function sync(opt){
       mergeNote={};
       if(opt.resolve==='take' || m==='v') merged=incoming.keys;
       else if(opt.resolve==='give') merged=outgoing(local,incoming.keys);
-      else merged=mergeAll(base||{},local,incoming.keys);
+      else {
+        reviewIssues=!!(opt.manual&&opt.reviewIssues);
+        try{merged=mergeAll(base||{},local,incoming.keys)}finally{reviewIssues=false}
+        if(hashOf(collect())!==hashOf(local))throw new Error('ISSUE_CONFLICT');
+      }
       if(!applyKeys(merged,{now:opt.now||opt.manual||first||!!opt.resolve,keepPrev:first||opt.resolve==='take'})){
         waiting=true; busy=false; setPhase('ok'); return;                  // کاربر مشغول است: کمی بعد
       }
@@ -679,6 +711,7 @@ async function sync(opt){
     lastErr={t:note,at:Date.now()};
   }finally{ busy=false; }
   if(!again && phase==='ok' && !checkMe()) return;
+  if(again && (opt._n||0)>=4){setPhase('err','اطلاعات مشترک چند بار تغییر کرد. ارسال تأیید نشد. دوباره تلاش کنید');return; }
   if(again && (opt._n||0)<4) return sync(Object.assign({},opt,{_n:(opt._n||0)+1,replace:false}));
   if(opt.manual && phase==='ok' && !waiting) toast(m==='v'?'اطلاعات به‌روز است — '+fmtAt(st().at):'همگام شد — '+fmtAt(st().at));
 }
