@@ -113,14 +113,28 @@ document.addEventListener('input',()=>queueMicrotask(()=>refreshCases()));
 document.addEventListener('click',()=>queueMicrotask(()=>refreshCases()));
 function shiftText(){
  const day=key();if(!day)return '';
- const c=cur(), lines=[];
- for(const t of c.tasks||[]){
-  if(!inScope(t.dev))continue;
-  const found=t.caseRef?casesFor(t.dev).filter(p=>caseKey(p)===t.caseRef):[];
-  lines.push([t.dev,t.prog,staOf(t),found.length===1?found[0].desc:'',t.stop,t.note].filter(Boolean).join(' — '));
+ const c=cur(), tasks=(c.tasks||[]).filter(t=>inScope(t.dev));
+ const faults=allFaults(c).filter(f=>inScope(f.dev));
+ if(!tasks.length&&!faults.length)return '';
+ const n=x=>x.toLocaleString('fa-IR');
+ const status=t=>staOf(t)||'بدون وضعیت';
+ const counts=new Map();
+ for(const t of tasks)counts.set(status(t),(counts.get(status(t))||0)+1);
+ const lines=['مهندس گودرزی، سلام','گزارش نت '+day,'تعداد کارها '+n(tasks.length)];
+ if(tasks.length)lines.push([...counts].map(([k,v])=>k+' '+n(v)).join(' | '));
+ for(const [title,done] of [['کارهای نیازمند پیگیری',false],['کارهای انجام‌شده',true]]){
+  const group=tasks.filter(t=>(status(t)==='انجام شده')===done);
+  if(!group.length)continue;
+  lines.push('',title);
+  group.forEach((t,i)=>{
+   const matches=t.caseRef?casesFor(t.dev).filter(p=>caseKey(p)===t.caseRef):[];
+   const link=!t.caseRef?'':matches.length===1?'پرونده مرتبط '+[matches[0].desc,matches[0].state].filter(Boolean).join('، '):'ارتباط با پرونده نیاز به بررسی دارد';
+   lines.push(n(i+1)+'. '+[t.dev,t.prog,status(t),link,t.stop,t.note].filter(Boolean).join(' — '));
+  });
  }
- for(const f of c.faults||[])if(inScope(f.dev))lines.push(['خرابی',f.dev,f.fdesc].join(' — '));
- return lines.length?['مهندس گودرزی، سلام','گزارش نت '+day,...lines].join('\n'):'';
+ if(faults.length)lines.push('','خرابی‌های ثبت‌شده ('+n(faults.length)+')');
+ faults.forEach((f,i)=>lines.push(n(i+1)+'. '+[f.dev,f.sys,f.fdesc,f.pri].filter(Boolean).join(' — ')));
+ return lines.join('\n');
 }
 function showShift(){
  const value=shiftText();if(!value)return say('برای این تاریخ گزارشی موجود نیست');
@@ -141,4 +155,12 @@ patch("برنامه روزانه", "cProg.set(t.prog); cDev.set(t.dev);", r"""cP
 patch("برنامه روزانه", "const rec={prog, dev:cDev.val(), fault:", r"""const ref=$('caseChoice').value;
  if(ref && ($('caseChoice').dataset.dev!==cDev.val()||(!(ref===_old?.caseRef&&_old.dev===cDev.val())&&casesFor(cDev.val()).filter(p=>caseKey(p)===ref&&p.state!=='بسته').length!==1)))return say('پرونده خرابی را دوباره انتخاب کنید');
  const rec={prog,caseRef:ref, dev:cDev.val(), fault:""")
+# Carry only unambiguous active links when copying a previous day.
+patch("برنامه روزانه", "prog:t.prog, dev:t.dev, fault:false,", """prog:t.prog, dev:t.dev, caseRef:copyCase(t), fault:false,""")
+patch("برنامه روزانه", "function refreshCases(ref){", """function copyCase(t){
+ if(!t.caseRef)return '';
+ const hits=casesFor(t.dev).filter(p=>caseKey(p)===t.caseRef);
+ return hits.length===1&&hits[0].state!=='بسته'?t.caseRef:'';
+}
+function refreshCases(ref){""")
 path.write_text(html[:start]+json.dumps(docs,ensure_ascii=False)+html[end:],encoding='utf-8')
