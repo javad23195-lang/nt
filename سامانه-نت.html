@@ -415,7 +415,7 @@ body.ntnav .topbar .sybar{margin:8px 0 0;border:1px solid;border-radius:12px;pad
 <meta name="theme-color" content="#15212C">
 <link rel="apple-touch-icon" href="lib/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="nt-build" content="613206ed51c488b2">
+<meta name="nt-build" content="6ed855b2af6554e3">
 <meta name="nt-ver" content="1405.09.18">
 </head>
 <body>
@@ -1940,8 +1940,23 @@ async function bkShow(){
     box.querySelectorAll('[data-bk]').forEach(b=>{ const x=L[+b.dataset.bk]; armEl(b,'ثبت‌های بعد از آن از بین می‌رود. دوباره بزنید',()=>bkRestore(x)); });
   }catch(e){ box.innerHTML='<small>'+esc(errText(e))+'</small>'; }
 }
-async function bkTag(kind){ const sha=st().sha; if(!/^[0-9a-f]{40}$/.test(sha||'')) throw new Error('HTTP');
-  const r=await gh(`${repoPath()}/git/refs`,{method:'POST',auth:true,body:{ref:'refs/tags/'+bkName(kind),sha}}); if(!r.ok && r.status!==422) throw await bad(r); }
+function requireBackupSync(){
+  if(phase!=='ok'||busy||waiting||conflict||hashOf(outgoing(collect(),baseGet()||{}))!==st().hash)
+    throw {text:'همگام‌سازی کامل نشده است. ابتدا وضعیت اتصال و تغییرات ارسال‌نشده را بررسی کنید.'};
+}
+async function bkTag(kind){
+  requireBackupSync();
+  const sha=st().sha,name=bkName(kind);
+  if(!/^[0-9a-f]{40}$/.test(sha||'')||await getRef()!==sha)throw {text:'نسخه مشترک تأیید نشد. دوباره همگام کنید.'};
+  const r=await gh(repoPath()+'/git/refs',{method:'POST',auth:true,body:{ref:'refs/tags/'+name,sha}});
+  if(!r.ok&&r.status!==422)throw await bad(r);
+  const check=await gh(repoPath()+'/git/ref/tags/'+name,{auth:true});
+  if(!check.ok|| (await check.json()).object?.sha!==sha)
+    throw {text:'پشتیبان این نسخه تأیید نشد. یک دقیقه دیگر دوباره تلاش کنید.'};
+  requireBackupSync();
+  if(st().sha!==sha||await getRef()!==sha)throw {text:'نسخه مشترک تغییر کرد. دوباره همگام کنید.'};
+  requireBackupSync();
+}
 async function bkNow(){
   lock(true); msg('در حال گرفتن پشتیبان…');
   try{ await sync({force:true}); if(phase==='err'||phase==='off') throw Object.assign(new Error('X'),{text:note});
@@ -1960,9 +1975,11 @@ async function bkRestore(x){
     const keys=pick(o.keys), cur=collect();
     Object.keys(cur).forEach(k=>{ if(!(k in keys) || QUIET[k]) keys[k]=cur[k]; });
     Object.keys(QUIET).forEach(k=>{ if(!(k in cur)) delete keys[k]; });
-    try{ await bkTag('pre'); }catch(e){}
+    await bkTag('pre');
+    if(hashOf(cur)!==hashOf(collect()))throw {text:'اطلاعات هنگام آماده‌سازی تغییر کرد. بازیابی انجام نشد.'};
     if(!applyKeys(keys,{now:true,keepPrev:true})) throw Object.assign(new Error('X'),{text:'دوباره امتحان کنید'});
     await sync({force:true}); if(phase==='err'||phase==='off') throw Object.assign(new Error('X'),{text:note});
+    requireBackupSync();
     lock(false); msg('برگردانده شد: '+bkLabel(x.n)+'. سیستم‌های دیگر در همگام‌سازی بعدی همین را می‌گیرند.'); bkShow();
   }catch(e){ lock(false); msg(e.text||errText(e),true); }
 }
@@ -2206,6 +2223,12 @@ function pinDeco(el){ try{
 }catch(e){} }
 /** رمز اشتباه: کارت می‌لرزد */
 function pinShake(el){ const b=el.querySelector('.pinbox'); if(!b) return; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); }
+function pinWait(o){
+  const sec=((o&&o.u)||0)-Date.now();
+  if(sec<=0)return '';
+  const n=Math.ceil(sec/1000);
+  return 'ورود موقتاً قفل است. '+fa(Math.floor(n/60))+' دقیقه و '+fa(n%60)+' ثانیه دیگر تلاش کنید. اطلاعات این دستگاه حفظ شده است.';
+}
 function pinShow(kind){
   pinLocked = kind!=='change'; if(pinLocked) document.body.classList.add('ntpin');
   let el=$('ntPin'); if(!el){ el=document.createElement('div'); el.id='ntPin'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); document.body.appendChild(el); }
@@ -2222,9 +2245,16 @@ function pinShow(kind){
     <button type="button" class="go" id="pinGo">${kind==='ask'?'ورود':'ذخیره'}</button>
     ${kind==='ask'?`<button type="button" class="lnk" id="pinForgot">رمز را فراموش کرده‌ام</button><div id="pinFg" hidden>
       <small>${admin?'این سیستم، سیستم مدیر است. با «قطع اتصال» اطلاعات این سیستم پاک می‌شود؛ بعد با «بازیابی سیستم مدیر» (نام مخزن، کلید و رمز اطلاعات) دوباره وصل شوید.':'از مدیر کد اتصال تازه بگیرید. با «قطع اتصال» اطلاعات این سیستم پاک می‌شود (اطلاعات مشترک می‌ماند)؛ بعد با کد تازه وصل شوید و رمز تازه بسازید.'}</small>
-      <button type="button" class="warn" id="pinWipe">قطع اتصال این سیستم</button></div>`:''}
+      <button type="button" class="warn" id="pinWipe">قطع اتصال این سیستم</button><small>هشدار: ثبت‌های ارسال‌نشده با قطع اتصال از این دستگاه حذف می‌شوند.</small></div>`:''}
     ${kind==='change'?'<button type="button" id="pinCancel">انصراف</button>':''}</div>`;
   const m=t=>{ const b=$('pinMsg'); b.textContent=t||''; b.className='symsg'+(t?' bad':''); };
+  if(P&&pinWait(P)){
+    m(pinWait(P));
+    const msg=$('pinMsg'),timer=setInterval(()=>{
+      if(!msg.isConnected||!pinWait(P)){clearInterval(timer);if(msg.isConnected)m('');return}
+      m(pinWait(P));
+    },1000);
+  }
   const f=$(kind==='new'?'pin1':'pin0'); try{ f.focus(); }catch(e){}
   pinIn(el); pinDeco(el);
   el.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{ const k=el.querySelector('.pinlk'); if(k){ k.classList.remove('tick'); void k.getBoundingClientRect(); k.classList.add('tick'); } }));
@@ -2237,20 +2267,34 @@ function pinShow(kind){
     const v0=pinNorm(($('pin0')||{}).value||''), v1=pinNorm(($('pin1')||{}).value||''), v2=pinNorm(($('pin2')||{}).value||'');
     if(kind!=='new'){
       const o=pinGet(); if(!o){ pinShow('new'); return; }
-      if(o.u && Date.now()<o.u){ m('چند رمز اشتباه زده شد. '+fa(Math.ceil((o.u-Date.now())/1000))+' ثانیه صبر کنید.'); return; }
-      b.disabled=true; let good=false; try{ good=(await pinHash(v0,o.s))===o.h; }catch(e){} b.disabled=false;
+      if(pinWait(o)){m(pinWait(o));return}
+      b.disabled=true; let good;
+      try{good=(await pinHash(v0,o.s))===o.h}
+      catch(e){m('بررسی رمز ممکن نشد. دوباره تلاش کنید.');return}
+      finally{b.disabled=false}
+      if(!b.isConnected)return;
+      const latest=pinGet();
+      if(!latest||latest.s!==o.s||latest.h!==o.h||pinWait(latest)){pinShow(kind);return}
       if(!good){
-        o.f=(o.f||0)+1; if(o.f%5===0) o.u=Date.now()+60000; lsSet(PINK,o);
-        if(o.f>=10){ m('۱۰ بار رمز اشتباه. اطلاعات این سیستم پاک می‌شود.'); setTimeout(revoke,1200); return; }
-        m(o.f%5===0?'۵ بار رمز اشتباه. یک دقیقه صبر کنید.':'رمز درست نیست. ('+fa(10-o.f)+' بار دیگر تا قطع اتصال)');
+        latest.f=(latest.f||0)+1;
+        const minutes=latest.f>=15?60:latest.f>=10?15:latest.f===5?1:0;
+        latest.u=Date.now()+minutes*60000;
+        if(!lsSet(PINK,latest)){m('ثبت تلاش ناموفق ممکن نشد. حافظه مرورگر را بررسی کنید.');return}
+        if(minutes){pinShow(kind);return}
+        m('رمز درست نیست. اطلاعات این دستگاه حفظ شده است.');
         pinShake(el); const i=$('pin0'); if(i){ i.value=''; i.focus(); } return;
       }
-      o.f=0; delete o.u; lsSet(PINK,o);
+      latest.f=0; delete latest.u;
+      if(!lsSet(PINK,latest)){m('ثبت وضعیت ورود ممکن نشد. حافظه مرورگر را بررسی کنید.');return}
       if(kind==='ask'){ pinMark(); pinLocked=false; pinFx(el); el.hidden=true; el.innerHTML=''; document.body.classList.remove('ntpin'); return; }
     }
     if(pinBad(v1)){ pinShake(el); m('رمز باید ۴ تا ۶ رقم باشد و ساده نباشد (مثل ۱۱۱۱ یا ۱۲۳۴ نباشد).'); return; }
     if(v1!==v2){ pinShake(el); m('رمز و تکرار آن یکی نیست'); return; }
-    b.disabled=true; const salt=newSalt(); const h=await pinHash(v1,salt); lsSet(PINK,{s:salt,h,f:0});
+    b.disabled=true;
+    try{
+      const salt=newSalt(),h=await pinHash(v1,salt);
+      if(!lsSet(PINK,{s:salt,h,f:0})||pinGet()?.h!==h||pinGet()?.s!==salt)throw new Error('PIN_SAVE');
+    }catch(e){b.disabled=false;m('ذخیره رمز تأیید نشد. حافظه مرورگر را بررسی و دوباره تلاش کنید.');return;}
     pinMark(); pinLocked=false; pinFx(el); el.hidden=true; el.innerHTML=''; document.body.classList.remove('ntpin');
     toast(kind==='change'?'رمز ورود عوض شد':'رمز ورود ساخته شد');
   });
@@ -2373,7 +2417,7 @@ function LS(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(
 function nd(s){ const m=/^(1[34]\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/.exec(latin(s).trim()); return m?`${m[1]}/${p2(+m[2])}/${p2(+m[3])}`:''; }
 /** شماره روز از تاریخ شمسی (برای توقف چندروزه) */
 function dnum(d){ const m=/^(1[34]\d{2})\/(\d{2})\/(\d{2})$/.exec(d||''); if(!m) return null; const y=+m[1],mo=+m[2],dd=+m[3]; return (y-1)*365+Math.floor((y-1)*8/33)+(mo<=6?(mo-1)*31:186+(mo-7)*30)+dd; }
-const mins=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||''); return m?(+m[1])*60+(+m[2]):null; };
+const mins=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(latin(t).trim()); return m&&(+m[1]<24||(+m[1]===24&&+m[2]===0))&&+m[2]<60?(+m[1])*60+(+m[2]):null; };
 const dur=(a,b)=>{ const x=mins(a), y=mins(b); return (x===null||y===null)?null:(y-x+1440)%1440; };
 /** مدت به دقیقه: «2:30»، «2» (ساعت)، «۲ ساعت و ۳۰ دقیقه» */
 function toMin(v){
@@ -2388,7 +2432,8 @@ const clsOf=cause=>SERVICE.indexOf(cause)>-1?'pm':(BROKEN.indexOf(cause)>-1?'em'
 /** مدت توقف (دقیقه). اگر روز راه افتادن (toD) بعد از روز توقف باشد: روزهای کامل بین آن‌ها هم حساب می‌شود (بدون کم کردن استراحت). */
 function stopMin(day,s){ const a=dnum(day), b=dnum(nd(s.toD||''));
   if(a!==null && b!==null && b>a){ const x=mins(s.from), y=mins(s.to); if(x===null||y===null) return null; return (b-a)*1440+(y-x); }
-  return Math.max(0,(dur(s.from,s.to)||0)-brk(mins(s.from),mins(s.to))); }
+  if(dur(s.from,s.to)===null)return null;
+  return Math.max(0,dur(s.from,s.to)-brk(mins(s.from),mins(s.to))); }
 /** همه توقف‌های بازه. opt.shift / opt.prog = خواندن هر منبع (بر اساس دسترسی).
     هر ردیف: {day,sh,dev,from,to,min(null=هنوز متوقف),cause,cls,src,note,by} */
 function list(from,to,opt){
