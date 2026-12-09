@@ -55,7 +55,7 @@ function events(dev){
   const E=[], add=(d,k,t)=>{ d=day(d); if(d) E.push({d,k,t}); };
   if(window.ntStops && (canSee('توقف شیفت')||canSee('برنامه روزانه'))){
     ntStops.list('1300/01/01','1499/12/31',{shift:canSee('توقف شیفت'),prog:canSee('برنامه روزانه')}).filter(x=>isDev(dev,x.dev))
-      .forEach(x=>add(x.day,'stop',`توقف: ${x.cause}${x.min===null?' (هنوز متوقف)':x.min?` — ${faD(Math.round(x.min/6)/10).replace('.','٫')} ساعت`:''}`));
+      .forEach(x=>add(x.day,'stop',`توقف: ${x.cause}${x.min===null?' (پایان یا مدت نامشخص)':x.min?` — ${faD(Math.round(x.min/6)/10).replace('.','٫')} ساعت`:''}`));
   }
   if(canSee('ثبت مشکلات')) rowsOf('nt_moshkel_v1').filter(r=>r&&isDev(dev,r.dev)).forEach(r=>{
     add(`${r.y}/${r.m}/${r.d}`,'fault',`خرابی: ${r.sys||''} — ${r.desc||''}`);
@@ -70,25 +70,71 @@ function events(dev){
 
 const evLi=e=>`<li class="k-${e.k}"><span>${fa(e.d)}</span><bdi>${esc(e.t)}</bdi>${e.n>1?` <b class="pfn">${fa(e.n)} بار</b>`:''}</li>`;
 
-/* ---------- شاخص‌های نگهداری یک ماه (آمادگی، MTBF، MTTR، سهم کار برنامه‌ای) ----------
-   کارکرد = قرائت آخر ماه − قرائت قبل از ماه (دفترچه قرائت). خرابی = توقف‌های گروه «خرابی» (em) در توقف شیفت / برنامه روزانه.
-   آمادگی = کارکرد ÷ (کارکرد + ساعت توقف خرابی) — فقط دستگاه‌های ساعتی. MTBF = کارکرد ÷ تعداد خرابی. MTTR = ساعت توقف خرابی ÷ تعداد خرابی.
-   برنامه‌ای = توقف سرویس (pm) ÷ (سرویس + خرابی). */
+/* Monthly estimates use recorded downtime, not active repair hours or scheduled hours. */
 function kpi(dev,y,m,toDay){
-  const sh=canSee('توقف شیفت'), pg=canSee('برنامه روزانه'); if(!window.ntStops || (!sh&&!pg)) return null;
-  const from=`${y}/${p2(m)}/01`, to=toDay||`${y}/${p2(m)}/31`;
-  const L=ntStops.list(from,to,{shift:sh,prog:pg}).filter(x=>isDev(dev,x.dev));
-  const em=L.filter(x=>x.cls==='em'), pm=L.filter(x=>x.cls==='pm');
-  const n=em.length, D=em.reduce((a,x)=>a+(x.min||0),0)/60, P=pm.reduce((a,x)=>a+(x.min||0),0)/60;
-  let run=null;
-  if(canSee('دفترچه قرائت')){ const R=(LS('nt_daftar_v1')||[]).filter(x=>x&&isDev(dev,x.dev)&&isFinite(+x.val)).map(x=>({d:day(x.date),v:+x.val})).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d));
-    const before=R.filter(x=>x.d<from), inM=R.filter(x=>x.d>=from&&x.d<=to);
-    if(inM.length){ const base=before.length?before[before.length-1].v:inM[0].v, end=inM[inM.length-1].v; if(end>=base) run=end-base; } }
-  const hourly=dev.unit==='ساعت';
-  const avail=(hourly&&run!==null&&run>0)?Math.round(run/(run+D)*1000)/10:null;
-  const mtbf=(run!==null&&run>0&&n)?run/n:null, mttr=n?D/n:null;
-  const plan=(P+D)>0?Math.round(P/(P+D)*100):null;
-  return {n,D,P,run,avail,mtbf,mttr,plan,hourly};
+  const sh=canSee('توقف شیفت'),pg=canSee('برنامه روزانه');
+  if(!window.ntStops||(!sh&&!pg))return null;
+  const from=y+'/'+p2(m)+'/01',to=toDay||y+'/'+p2(m)+'/31';
+  const tracked=ntStops.tracked(dev.name)||ntStops.TRACKED.some(n=>isDev(dev,n));
+  if(tracked?!sh:!pg)return null;
+  const warnings=[],L=ntStops.list(from,to,{shift:sh,prog:pg}).filter(x=>isDev(dev,x.dev));
+  const em=L.filter(x=>x.cls==='em'),pm=L.filter(x=>x.cls==='pm');
+  const n=em.length,completed=em.filter(x=>Number.isFinite(x.min));
+  const D=completed.reduce((a,x)=>a+x.min,0)/60,P=pm.reduce((a,x)=>a+(x.min||0),0)/60;
+  const incomplete=n-completed.length;
+  if(pm.some(x=>!Number.isFinite(x.min)))warnings.push('مدت یک یا چند سرویس مشخص نیست.');
+  if(incomplete)warnings.push(fa(incomplete)+' توقف خرابی باز یا با زمان نامعتبر است.');
+  const spans=[];
+  let overlap=false,boundary=false;
+  const startDay=ntStops.dnum(from),endDay=toDay?ntStops.dnum(toDay)+1:
+    ntStops.dnum(m===12?(y+1)+'/01/01':y+'/'+p2(m+1)+'/01');
+  function interval(d,x){
+    const a=ntStops.mins(x.from),b=ntStops.mins(x.to);
+    if(a===null||b===null)return null;
+    const first=ntStops.dnum(d),last=x.toD?ntStops.dnum(day(x.toD)):first+(b<a?1:0);
+    if(first===null||last===null)return null;
+    return [first*1440+a,last*1440+b];
+  }
+  for(const x of [...em,...pm]){
+    if(x.src!=='توقف شیفت'||!Number.isFinite(x.min))continue;
+    const span=interval(x.day,x);
+    if(!span||span[1]<=span[0]||span[1]>endDay*1440){boundary=true;continue}
+    spans.push(span);
+  }
+  spans.sort((a,b)=>a[0]-b[0]);
+  overlap=spans.some((x,i)=>i>0&&x[0]<spans[i-1][1]);
+  if(sh){
+    const tv=LS('nt_tavaqof_v1')||{};
+    boundary=boundary||Object.entries(tv).some(([k,v])=>{
+      const d=day(k.split('|')[0]);
+      return d&&d<from&&(v?.stops||[]).some(x=>x&&isDev(dev,x.dev)&&
+        ntStops.clsOf(x.cause)!=='idle'&&(!x.to||interval(d,x)?.[1]>startDay*1440));
+    });
+  }
+  if(boundary)warnings.push('توقف عبوری از مرز گزارش، توقف باز قبلی یا ترتیب زمان‌ها را بررسی کنید.');
+  if(overlap)warnings.push('زمان توقف‌های ثبت‌شده هم‌پوشانی دارد.');
+  let run=null,range='';
+  if(canSee('دفترچه قرائت')){
+    const num=v=>{const t=latin(v).trim().replace(/[,٬]/g,'').replace('٫','.');
+      return /^\d+(\.\d+)?$/.test(t)?Number(t):NaN};
+    const R=(LS('nt_daftar_v1')||[]).filter(x=>x&&isDev(dev,x.dev))
+      .map(x=>({d:day(x.date),v:num(x.val),unit:x.unit})).filter(x=>x.d&&x.d<=to).sort((a,b)=>a.d.localeCompare(b.d));
+    const i=R.findIndex(x=>x.d>=from),A=i<0?[]:R.slice(Math.max(0,i-1));
+    if(A.length<2)warnings.push('برای کارکرد، دو قرائت لازم است که دست‌کم یکی در این ماه باشد.');
+    else if(A.some((x,j)=>!Number.isFinite(x.v)||(x.unit&&dev.unit&&x.unit!==dev.unit)||
+      (j&&(x.v<A[j-1].v||(x.d===A[j-1].d&&x.v!==A[j-1].v)))))
+      warnings.push('مقدار، واحد یا ترتیب قرائت‌ها را بررسی کنید.');
+    else{
+      const last=A[A.length-1];run=last.v-A[0].v;
+      range='بازه قرائت '+fa(A[0].d)+' تا '+fa(last.d);
+      if(A[0].d!==from||ntStops.dnum(last.d)!==endDay-1)warnings.push('بازه قرائت با بازه گزارش یکسان نیست. شاخص‌های کارکرد تقریبی‌اند.');
+    }
+  }else warnings.push('دسترسی به قرائت کارکرد ندارید.');
+  const hourly=dev.unit==='ساعت',valid=!boundary&&!overlap,complete=valid&&!incomplete;
+  const avail=hourly&&complete&&run>0?Math.round(run/(run+D)*1000)/10:null;
+  const mtbf=complete&&run>0&&n?run/n:null,mttr=valid&&completed.length?D/completed.length:null;
+  const plan=complete&&pm.every(x=>Number.isFinite(x.min))&&P+D>0?Math.round(P/(P+D)*100):null;
+  return {n,D,P,run,avail,mtbf,mttr,plan,hourly,warnings,range,closed:completed.length,valid};
 }
 const prevYM=(y,m)=>m>1?[y,m-1]:[y-1,12];
 function kpiHtml(dev){
@@ -96,15 +142,16 @@ function kpiHtml(dev){
   const y=+t.slice(0,4), m=+t.slice(5,7), K=kpi(dev,y,m,t); if(!K) return '';
   const [py,pm]=prevYM(y,m), Q=kpi(dev,py,pm);
   const u=esc(dev.unit), h1=v=>v>=100?sep(v):dec(Math.round(v*10)/10);
-  const arrow=(a,b,up)=>{ if(a===null||b===null||!isFinite(a)||!isFinite(b)||Math.abs(a-b)<0.05*Math.max(1,Math.abs(b))) return '';
+  const arrow=(a,b,up)=>{ if(K.warnings.length||Q?.warnings.length||a===null||b===null||!isFinite(a)||!isFinite(b)||Math.abs(a-b)<0.05*Math.max(1,Math.abs(b))) return '';
     const good=up?a>b:a<b; return `<i class="${good?'up':'dn'}">${a>b?'▲':'▼'}</i>`; };
   const cls=v=>v===null?'':(v>=90?'g':(v>=75?'o':'r'));
   const T=[];
-  if(K.hourly) T.push(`<div class="pk ${cls(K.avail)}"><span>آمادگی</span><b>${K.avail===null?'—':dec(K.avail)+'٪'}${arrow(K.avail,Q&&Q.avail,true)}</b><small>${K.run!==null?h1(K.run)+' ساعت کار':'قرائت این ماه نیست'}</small></div>`);
-  T.push(`<div class="pk"><span>MTBF · کار بین دو خرابی</span><b>${K.mtbf!==null?h1(K.mtbf)+' '+u:(K.n?'—':(K.run?'بدون خرابی':'—'))}${arrow(K.mtbf,Q&&Q.mtbf,true)}</b><small>${fa(K.n)} خرابی در این ماه</small></div>`);
-  T.push(`<div class="pk"><span>MTTR · زمان هر تعمیر</span><b>${K.mttr!==null?h1(K.mttr)+' ساعت':'—'}${arrow(K.mttr,Q&&Q.mttr,false)}</b><small>${K.D?h1(K.D)+' ساعت توقف خرابی':'توقف خرابی ندارد'}</small></div>`);
+  if(K.hourly) T.push(`<div class="pk ${cls(K.avail)}"><span>آمادگی برآوردی</span><b>${K.avail===null?'—':dec(K.avail)+'٪'}${arrow(K.avail,Q&&Q.avail,true)}</b><small>${K.run!==null?h1(K.run)+' ساعت کار':'کارکرد نامشخص'}</small></div>`);
+  T.push(`<div class="pk"><span>${K.hourly?'MTBF · کار بین دو خرابی':'مسافت بین خرابی‌ها'}</span><b>${K.mtbf!==null?h1(K.mtbf)+' '+u:(K.n||!K.valid?'—':(K.run?'خرابی ثبت نشده':'—'))}${arrow(K.mtbf,Q&&Q.mtbf,true)}</b><small>${fa(K.n)} خرابی در این ماه</small></div>`);
+  T.push(`<div class="pk"><span>میانگین توقف خرابی</span><b>${K.mttr!==null?h1(K.mttr)+' ساعت':'—'}${arrow(K.mttr,Q&&Q.mttr,false)}</b><small>${fa(K.closed)+' توقف با مدت مشخص'}</small></div>`);
   T.push(`<div class="pk"><span>کار برنامه‌ای</span><b>${K.plan===null?'—':fa(K.plan)+'٪'}${arrow(K.plan,Q&&Q.plan,true)}</b><small>سرویس در برابر خرابی</small></div>`);
-  return `<h3>شاخص‌های این ماه <small class="pkq" title="▲▼ = نسبت به ماه قبل">نسبت به ماه قبل ▲▼</small></h3><div class="pkg">${T.join('')}</div>`;
+  const notes=[K.range,...K.warnings,'آمادگی از کارکرد تقسیم بر مجموع کارکرد و توقف خرابی به دست می‌آید. مبنای شمارش، ردیف توقف است. میانگین توقف ممکن است شامل انتظار قطعه باشد و زمان خالص تعمیر (MTTR) را نشان نمی‌دهد.'].filter(Boolean);
+  return `<h3>شاخص‌های این ماه <small class="pkq" title="▲▼ = نسبت به ماه قبل">نسبت به ماه قبل ▲▼</small></h3><div class="pkg">${T.join('')}</div><small>${notes.join('<br>')}</small>`;
 }
 /* ---------- بخش «پرونده» در صفحه دستگاه ---------- */
 const ST={r:['گذشته','r'],o:['نزدیک','o'],g:['وقت هست','g'],n:['—','n']};
@@ -154,7 +201,7 @@ function line(dev){
   try{ if(canSee('ثبت مشکلات')){ const n=rowsOf('nt_moshkel_v1').filter(r=>r&&isDev(dev,r.dev)&&String(r.state||'باز').trim()!=='بسته').length; if(n) bits.push(['r',fa(n)+' خرابی باز']); } }catch(e){}
   try{ const sv=svcOf(dev); const r=sv.filter(x=>x.st==='r').length, o=sv.filter(x=>x.st==='o').length; if(r) bits.push(['r',fa(r)+' سرویس گذشته']); else if(o) bits.push(['o','سرویس نزدیک']); }catch(e){}
   try{ const st=stopsMonth(dev); if(st&&st.open) bits.push(['r','متوقف']); }catch(e){}
-  try{ const t=today(); const K=t&&kpi(dev,+t.slice(0,4),+t.slice(5,7),t); if(K&&K.avail!==null) bits.push([K.avail>=90?'g':(K.avail>=75?'o':'r'),'آمادگی '+dec(K.avail)+'٪']); }catch(e){}
+  try{ const t=today(); const K=t&&kpi(dev,+t.slice(0,4),+t.slice(5,7),t); if(K&&K.avail!==null) bits.push([K.avail>=90?'g':(K.avail>=75?'o':'r'),'آمادگی برآوردی '+dec(K.avail)+'٪']); }catch(e){}
   return bits;
 }
 function pick(){

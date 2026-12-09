@@ -120,6 +120,11 @@ details.ed summary{min-height:48px;display:flex;align-items:center;font-weight:9
 .attach input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .attach:focus-within{outline:2px solid teal}
 .attach span{display:block}
+.source-choice{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;border:0}
+.source-choice legend{margin-bottom:6px;font-weight:800}
+.source-choice label{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;border:1px solid var(--rule);border-radius:10px;cursor:pointer}
+.source-choice label[hidden],#nManual[hidden],#nBoxW[hidden]{display:none}
+.source-choice label:has(input:checked){border-color:var(--nv);background:var(--soft)}
 #nSave,.iq button[data-send]{background:#efaa19;color:#172526}
 .iq button[data-addq]{background:#07585a;color:white}
 @media(max-width:720px){
@@ -145,8 +150,13 @@ details.ed summary{min-height:48px;display:flex;align-items:center;font-weight:9
   <div class="card w-only">
     <label class="f" for="nT" style="margin-top:0">عنوان استعلام</label>
     <input class="in fill" id="nT" maxlength="80" autocomplete="off" placeholder="مثلاً خرید تسمه جداکننده">
-    <details id="nBoxW" class="bxw" hidden><summary><span id="nBoxI"></span><span class="t">انتخاب از باکس خرید مأمور</span><small id="nBoxN"></small><span class="cv" id="nBoxC"></span></summary>
+    <fieldset class="source-choice"><legend>منبع اقلام</legend>
+      <label><input type="radio" name="nSource" value="manual" checked> ورود دستی اقلام</label>
+      <label id="nBoxChoice" hidden><input type="radio" name="nSource" value="box"> از باکس خرید مأمور</label>
+    </fieldset>
+    <details id="nBoxW" class="bxw" hidden open><summary><span id="nBoxI"></span><span class="t">انتخاب از باکس خرید مأمور</span><small id="nBoxN"></small><span class="cv" id="nBoxC"></span></summary>
       <div class="bd2"><div style="padding:10px 14px 4px"><input class="in" id="nBoxQ" placeholder="جستجو در اقلام باز باکس" autocomplete="off" style="margin:0"></div><div id="nBox"></div></div></details>
+    <div id="nManual">
     <details class="bxw" id="manual"><summary>＋ افزودن قلم دستی</summary>
     <label><input type="checkbox" id="quick"> ثبت هم‌زمان قیمت برای کل تعداد درخواست</label>
     <div class="nrs"><div class="th"><span>عنوان کالا</span><span>تعداد</span><span>واحد</span><span></span></div><div id="nRows"></div></div>
@@ -154,6 +164,7 @@ details.ed summary{min-height:48px;display:flex;align-items:center;font-weight:9
     <label class="f" for="nSup">فروشنده (اگر قیمت نوشتید)</label><input class="in fill" id="nSup" maxlength="80" list="supL" autocomplete="off">
     </details><details class="ed" id="nPasteW"><summary>چسباندن فهرست چندخطی</summary><p class="hint" style="margin-top:2px">هر خط یک قلم؛ تعداد و واحد بعد از نام</p>
     <textarea class="in fill" id="nI" rows="4" placeholder="برنج ۱۰ کیسه&#10;روغن ۵ حلب&#10;رب گوجه ۲۰ قوطی"></textarea><button type="button" class="btn s" id="pasteRows">افزودن به اقلام دستی</button></details>
+    </div>
     <button type="button" class="btn p w" id="nSave">ادامه و ثبت قیمت فروشنده</button>
     <div class="msg" id="nMsg" role="status"></div>
   </div>
@@ -196,10 +207,12 @@ $('pasteRows').addEventListener('click',()=>{ const L=String($('nI').value).spli
 nReset();
 /** «برنج ۱۰ کیسه» → {t:'برنج',q:10,u:'کیسه'} */
 function parseLine(l){ l=clean(l,120); const m=/^(.*?)[\s\-:]+([\d۰-۹٠-٩.,/]+)\s*([^\d\s]*)$/.exec(l); if(m && m[1].trim()) return {t:m[1].trim(),q:+lat(m[2]).replace(/,/g,'')||'',u:clean(m[3],15)}; return {t:l,q:'',u:''}; }
-$('nSave').addEventListener('click',()=>{ const T=clean($('nT').value,80)||('استعلام '+fa(TODAY)), L=String($('nI').value).split(/\r?\n/).map(parseLine).filter(x=>x.t);
-  const R=[...$('nRows').children].map(r=>{ const v=k=>r.querySelector(`[data-n=${k}]`).value; return {t:clean(v('t'),120),q:parseAmt(v('q'))||'',u:clean(v('u'),15),p:parseAmt(v('p'))}; }).filter(x=>x.t);
-  const BX=freeBox().filter(x=>nSel.has(x.id)).map(x=>({t:clean(x.name,120),q:parseAmt(x.qty)??'',u:clean(x.unit,15),code:clean(x.code,30),bx:x.id}));
-  if(!L.length && !BX.length && !R.length){ say('nMsg','اقلام را بنویسید یا از باکس انتخاب کنید','bad'); return; }
+const nSource=()=>document.querySelector('[name=nSource]:checked').value;
+document.querySelectorAll('[name=nSource]').forEach(x=>x.addEventListener('change',()=>{ say('nMsg',''); drawNBox(); }));
+$('nSave').addEventListener('click',()=>{ const fromBox=nSource()==='box'; const T=clean($('nT').value,80)||('استعلام '+fa(TODAY)), L=fromBox?[]:String($('nI').value).split(/\r?\n/).map(parseLine).filter(x=>x.t);
+  const R=(fromBox?[]:[...$('nRows').children]).map(r=>{ const v=k=>r.querySelector(`[data-n=${k}]`).value; return {t:clean(v('t'),120),q:parseAmt(v('q'))||'',u:clean(v('u'),15),p:parseAmt(v('p'))}; }).filter(x=>x.t);
+  const BX=(fromBox?freeBox():[]).filter(x=>nSel.has(x.id)).map(x=>({t:clean(x.name,120),q:parseAmt(x.qty)??'',u:clean(x.unit,15),code:clean(x.code,30),bx:x.id}));
+  if(!L.length && !BX.length && !R.length){ say('nMsg',fromBox?'حداقل یک قلم از باکس انتخاب کنید':'حداقل یک قلم وارد کنید','bad'); return; }
   if(!$('quick').checked) R.forEach(x=>delete x.p);
   const priced=R.filter(x=>x.p), sup=clean($('nSup').value,80);
   if(priced.length && !sup){ say('nMsg','قیمت نوشتید؛ نام فروشنده را هم بنویسید','bad'); $('nSup').focus(); return; }
@@ -207,12 +220,17 @@ $('nSave').addEventListener('click',()=>{ const T=clean($('nT').value,80)||('ا�
   const lt={}, prices={}; items.forEach(it=>{ if(it._p){ lt[it.id]=it._p; prices[it.id]=unitOf(it._p,it.q); } delete it._p; });
   const quotes=priced.length?[{id:uid('q'),sup,date:TODAY,lt,prices,fid:'',note:'',by:myName()}]:[];
   const id=uid('p'); if(!canW||!save(A=>A.push({id,title:T,date:TODAY,by:myName(),items,quotes,st:''}))) return;
-  $('nT').value=''; $('nI').value=''; $('nSup').value=''; nReset(); say('nMsg',''); nSel.clear(); OPEN.add(id); S.set('open'); });
+  $('nT').value='';
+  if(fromBox) nSel.clear(); else { $('nI').value=''; $('nSup').value=''; nReset(); }
+  document.querySelector('[name=nSource][value=manual]').checked=true;
+  say('nMsg',''); OPEN.add(id); S.set('open'); });
 /* اقلام باز باکس سندپرداز که در استعلام جاری یا تاییدشده‌ای نیستند */
 const nSel=new Set();
 function freeBox(){ if(!canSeeT('باکس سندپرداز')) return []; const B=LS(BXK,[]), used=new Set(); all().forEach(iq=>{ if(iq.st!=='no') iq.items.forEach(it=>{ if(it.bx) used.add(it.bx); }); });
   return (Array.isArray(B)?B:[]).filter(x=>x&&x.id&&x.name&&!x.st&&!x.gone&&!used.has(x.id)).sort((a,b)=>(b.imp?1:0)-(a.imp?1:0)); }
-function drawNBox(){ const F=freeBox(), q=norm($('nBoxQ').value).split(' ').filter(Boolean); $('nBoxW').hidden=!F.length||!canW; $('nBoxN').textContent=nSel.size?fa(nSel.size)+' انتخاب':'';
+function drawNBox(){ const F=freeBox(), q=norm($('nBoxQ').value).split(' ').filter(Boolean); const box=nSource()==='box';
+  $('nBoxChoice').hidden=!canW||(!F.length&&!box); $('nManual').hidden=box; $('nBoxW').hidden=!canW||!box;
+  $('nBoxN').textContent=nSel.size?fa(nSel.size)+' انتخاب':'';
   const L=q.length?F.filter(x=>{ const h=norm([x.name,x.code,x.memo].join(' ')); return q.every(w=>h.indexOf(w)>-1); }):F;
   $('nBoxQ').parentElement.hidden=F.length<=6;
   $('nBox').innerHTML=L.slice(0,200).map(x=>`<label class="bxp"><input type="checkbox" data-nb="${esc(x.id)}" ${nSel.has(x.id)?'checked':''}><span class="cbx">${CHK}</span><span class="t"><b>${esc(x.name)}</b><span>${[x.code?'کد '+esc(fa(x.code)):'',esc(fa(x.qty||''))+' '+esc(x.unit||'')].filter(s=>s.trim()).join('، ')}</span></span></label>`).join('')||'<div class="empty">—</div>'; }

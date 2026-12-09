@@ -30,7 +30,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     localStorage.setItem(BXK,JSON.stringify(Array.from({length:100},(_,i)=>({id:'b'+i,name:'کالا '+i,qty:1}))));
     drawNBox();
   });
-  await f.click('#nBoxW summary');
+  await f.check('[name=nSource][value=box]');
   for(const width of [1280,390]){
     await p.setViewportSize({width,height:800});
     await sleep(300);
@@ -45,6 +45,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         'box selection stays in view '+width+' '+checked+' '+Math.round(after.y-before.y));
     }
   }
+  await f.check('[name=nSource][value=manual]');
   await f.evaluate(()=>{localStorage.removeItem(BXK);drawNBox();});
   await p.setViewportSize({width:390,height:844});
   await f.click('#manual summary'); await f.check('#quick'); await f.click('#nAdd');

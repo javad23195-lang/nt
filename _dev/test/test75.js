@@ -156,10 +156,15 @@ const AOA2=[HEAD,row('101','1','1001','کالای نمونه الف','2','عدد
   Q=await LSg(p,'nt_kpre_v1');
   ok(Q[0].items[0].u==='کارتن' && Q[0].items[0].q===4,'تعداد درخواست حفظ شد');
   await f.click('#seg [data-p="new"]'); await sleep(200);
+  await f.click('#manual summary');
+  await f.fill('#nRows [data-n=t]','قلم دستی آزمایشی');
+  await f.check('[name=nSource][value=box]');
+  ok(await f.locator('#nManual').isHidden(),'ورودی دستی در حالت انتخاب از باکس پنهان است');
   ok(await f.evaluate(()=>!document.getElementById('nBoxW').hidden && document.querySelectorAll('#nBox [data-nb]').length===1),'«افزودن از باکس»: فقط قلم آزاد (سه) نشان داده می‌شود');
   await f.evaluate(()=>{ document.getElementById('nBoxW').open=true; }); await f.check('#nBox [data-nb]'); await f.click('#nSave'); await sleep(400);
   Q=await LSg(p,'nt_kpre_v1');
   ok(Q.length===2 && Q.some(x=>x.items.length===1 && x.items[0].bx==='b3'),'استعلام از فرم با قلم باکس');
+  ok(await f.inputValue('#nRows [data-n=t]')==='قلم دستی آزمایشی','قلم دستی ناخواسته در استعلام باکس ثبت نشد و در فرم باقی ماند');
   await f.click('.iq[data-iq="'+Q[0].id+'"] > button.h').catch(()=>{}); 
   await p.evaluate(id=>{ const A=JSON.parse(localStorage.getItem('nt_kpre_v1')); const x=A.find(y=>y.id===id); x.quotes=[{id:'q1',sup:'فروشنده آزمایشی',prices:{[x.items[0].id]:5,[x.items[1].id]:6}}]; x.st='ok'; x.dec={mode:'sup',sup:'q1',by:'م',at:'1405/07/01'}; localStorage.setItem('nt_kpre_v1',JSON.stringify(A)); },Q[0].id);
   await go(p,'لیست خرید'); f=await frameOf(p,'لیست خرید'); await f.evaluate(()=>drawBox()); await sleep(200);

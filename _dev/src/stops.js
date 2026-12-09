@@ -82,5 +82,5 @@ function openShiftOn(date){
     return !!endDay && endDay>day;
   });
 }
-window.ntStops={openShiftOn,TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
+window.ntStops={openShiftOn,dnum,mins,TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
 })();
