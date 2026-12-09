@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const html=require('fs').readFileSync(process.argv[2]||require('path').join(__dirname,'../out.html'),'utf8');
+const docs=JSON.parse(html.split('const DOCS = ')[1].split(/\];\r?\nconst \$/)[0]+']');
+const pages=docs.map(d=>Buffer.from(d.b64,'base64').toString());
+for(const i of [0,1,3,6])for(const m of pages[i].matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new Function(m[1]);
+const s=pages[1], part=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const ctx={ntDept:{mine:d=>d==='A'},ntSync:{canSee:()=>true}};
+const rows=[{dev:'A',desc:'faultA',caseRef:'a'},{dev:'B',desc:'secret',caseRef:'a'}];
+const day={tasks:[{dev:'A',prog:'task',caseRef:'a'},{dev:'B',prog:'secret'}]};
+const report=new Function('parent','localStorage','cur','key','staOf',part('function caseKey','function refreshCases')+part('function shiftText','function showShift')+'return shiftText')(ctx,{getItem:()=>JSON.stringify({rows})},()=>day,()=>'1405/01/01',()=>'باز');
+assert.match(report(),/faultA/);assert.doesNotMatch(report(),/secret/);
+ctx.ntSync.canSee=()=>false;assert.doesNotMatch(report(),/faultA/);
+ctx.ntSync.canSee=()=>true;rows.push(rows[0]);assert.doesNotMatch(report(),/faultA/);
+day.tasks=[];assert.equal(report(),'');
+console.log('4 module syntax checks and 5 report assertions passed');
