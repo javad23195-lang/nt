@@ -141,7 +141,12 @@ function showShift(){
  const d=document.createElement('dialog'),ta=document.createElement('textarea'),copy=document.createElement('button'),close=document.createElement('button');
  ta.value=value;ta.readOnly=true;ta.style.cssText='width:min(75vw,540px);height:45vh;display:block';
  copy.textContent='کپی متن';close.textContent='بستن';close.onclick=()=>d.close();
- copy.onclick=async()=>{ta.select();try{await navigator.clipboard.writeText(value);copy.textContent='کپی شد'}catch(e){copy.textContent='متن را دستی کپی کنید'}};
+ copy.onclick=async()=>{
+  let latest='';
+  try{latest=shiftText()}catch(e){ta.value='';d.close();return say('خواندن گزارش ممکن نیست')}
+  if(!latest){ta.value='';d.close();return say('گزارش دیگر در دسترس نیست')}
+  if(latest!==ta.value){ta.value=latest;copy.textContent='گزارش تغییر کرد؛ بازبینی و کپی کنید';return}
+  ta.select();try{await navigator.clipboard.writeText(latest);copy.textContent='کپی شد'}catch(e){copy.textContent='متن را دستی کپی کنید'}};
  d.append(ta,copy,close);document.body.append(d);d.onclose=()=>d.remove();d.showModal();
 }
 $('nhDate').insertAdjacentHTML('afterend','<button type="button" id="shiftSummary">خلاصه آخر شیفت</button>');
