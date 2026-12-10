@@ -91,7 +91,7 @@ rep('<div class="pane on" id="pOut">\n    <div id="sOut"></div>',
       <span class="lb">نوع</span><div class="qsg" id="qTyp" role="group" aria-label="نوع خروج"><button type="button" data-t="msr" aria-pressed="true">مصرف</button><button type="button" data-t="svc" aria-pressed="false">تعویض روغن (سرویس)</button></div>
       <div id="staged"></div><button class="qx" id="addLine" type="button">＋ قلم بعدی</button><button type="button" class="qgo" id="qGo">ثبت و اعلام به نت</button><button type="button" class="qx" id="qCancel" hidden>لغو اصلاح</button>
       <div class="qmsg" id="qMsg" role="status"></div></section>
-    <section class="anf" id="voucher" hidden></section><section class="anf" id="pdCard" aria-labelledby="pdT" hidden><h2 id="pdT">مصارف انبار ۳۰۵ · منتظر سندپرداز <em id="pdN"></em></h2><p class="sub">اقلام با شماره یا کد مشترک را انتخاب کنید. انباردار بعد از همگام‌سازی کد را می‌بیند.</p>
+    <button type="button" class="qgo" id="whAlertOpt" hidden></button><section class="anf" id="voucher" hidden></section><section class="anf" id="pdCard" aria-labelledby="pdT" hidden><h2 id="pdT">مصارف انبار ۳۰۵ · منتظر سندپرداز <em id="pdN"></em></h2><p class="sub">اقلام با شماره یا کد مشترک را انتخاب کنید. انباردار بعد از همگام‌سازی کد را می‌بیند.</p>
       <div class="pdk" id="pdK"></div><div id="pdList"></div></section>
     <section class="anf" id="mnCard" aria-labelledby="mnT" hidden><h2 id="mnT">ثبت‌های من</h2><p class="sub">وضعیت مصرف‌هایی که ثبت کرده‌اید.</p><div id="mnList"></div></section>
     </div>
@@ -236,7 +236,7 @@ function qSave(more){ if(!currentDraft())return; if(!canW()||!keeper()){ qMsg('�
   const rec=r||{id:uid(),by:me(),at:hm(),src:'q'};
   Object.assign(rec,{date:dt.s,y:dt.y,m:dt.m,d:dt.d,dev,item:x?x.n:name,qty,why:'مورد نیاز '+dev,cond:rec.cond||''});
   if(x&&x.c&&x.c.indexOf('n:')!==0) rec.code=x.c; if(x&&x.u) rec.u=x.u;
-  setTyp(rec,qTyp); delete rec.back; if(r) rec.ed=hm();
+  setTyp(rec,qTyp); if(rec.back){rec.alertRevision=uid();rec.returnLog=[...(rec.returnLog||[]),{...rec.back,correctedAt:new Date().toISOString()}]} delete rec.back; if(r) rec.ed=hm();
   if(!r){
     if(!finish) staged.push(rec);
     if(more===true){
@@ -301,11 +301,30 @@ function wkFrom(){ try{ const d=new Date(Date.now()-6*864e5), p=new Intl.DateTim
 function daysAgo(s){ try{ const a=okDate(s); if(!a) return ''; const p=x=>(x.y-1)*365+Math.floor((x.y-1)*8/33)+(x.m<=6?(x.m-1)*31:186+(x.m-7)*30)+x.d; return Math.max(0,p(okDate(todayKey()))-p(a)); }catch(e){ return ''; } }
 /* ---- ثبت‌های من ---- */
 function mnDraw(){ const card=$('mnCard'); if(!card) return; const who=me(); const show=canW() && (keeper() || (who && outRows.some(r=>r.by===who && r.src==='q'))); card.hidden=!show; if(!show) return;
-  const L=outRows.filter(r=>r.src==='q' && (!who || r.by===who)).slice().sort((a,b)=>(String(b.date)+(b.at||'')).localeCompare(String(a.date)+(a.at||''))).slice(0,20);
+  const L=outRows.filter(r=>r.src==='q' && (!who || r.by===who)).slice().sort((a,b)=>(String(b.date)+(b.at||'')).localeCompare(String(a.date)+(a.at||''))).filter((r,i)=>i<20||r.id===alertTarget);
   $('mnList').innerHTML=L.length?L.map(r=>{ const st=r.back?`<span class="pill r">برگشت: ${esc(r.back.t||'')}</span>`:(String(r.doc||'').trim()?`<span class="pill g">${r.voucherDoc===r.doc?"حواله صادر شد · ":""}سند ${esc(fa(r.doc))}</span>`:(r.svc&&!r.batch?'<span class="pill n">سرویس</span>':(r.rep?'<span class="pill n">نت</span>':'<span class="pill">منتظر سندپرداز</span>')));
     const ed=!String(r.doc||'').trim(); return `<div class="mn" data-id="${esc(r.id)}"><div class="tx">${esc(r.item||'')} — ${esc(fa(r.qty||''))} ${esc(uOf(r))}<small>${esc(r.dev||'')}، ${esc(fa(r.date||''))}</small>${ed?`<div class="ac"><button type="button" data-ed>${r.back?'اصلاح و فرستادن دوباره':'اصلاح'}</button><button type="button" class="del" data-del>حذف</button></div>`:''}</div>${st}</div>`; }).join(''):'<p class="sub">هنوز مصرفی ثبت نکرده‌اید.</p>';
   $('mnList').querySelectorAll('[data-del]').forEach(b=>armButton(b,'حذف','دوباره بزنید',()=>{ const id=b.closest('[data-id]').dataset.id; const k=outRows.findIndex(r=>r.id===id); if(k>-1&&canW()&&keeper()&&!outRows[k].doc) outRows.splice(k,1); render(); say('حذف شد'); },5000)); }
-function flowDraw(){ restoreDraft(); try{ devChips(); }catch(e){} try{ pdDraw(); }catch(e){} try{ mnDraw(); }catch(e){} try{ stAtDraw(); }catch(e){}
+let alertTarget='';
+function updateAlertButton(){
+ const button=$('whAlertOpt');if(!button)return;
+ const label=parent.whAlerts?.label()||'';
+ button.hidden=!label;if(label&&label!==button.textContent)button.textContent=label;
+}
+$('whAlertOpt').onclick=async()=>{await parent.whAlerts?.toggle();updateAlertButton()};
+setInterval(updateAlertButton,6000);
+window.whAlertFocus=(stage,ids)=>{
+ if(!canW()||(stage==='net')===keeper())return false;
+ const scope=stage==='net'?$('pdCard'):stage==='wh'?$('voucher'):$('mnCard');
+ if(!scope||scope.hidden)return false;
+ if(stage==='back'){alertTarget=ids[0];mnDraw()}
+ const target=[...scope.querySelectorAll('[data-id],[data-issue]')].find(el=>ids.includes(el.dataset.id||el.dataset.issue));
+ if(!target||!target.getClientRects().length)return false;
+ const row=target.closest('.line305')||target;
+ row.scrollIntoView({block:'center'});row.tabIndex=-1;row.focus({preventScroll:true});
+ row.animate([{outline:'3px solid orange'},{outline:'3px solid transparent'}],4000);return true;
+};
+function flowDraw(){ updateAlertButton(); restoreDraft(); try{ devChips(); }catch(e){} try{ pdDraw(); }catch(e){} try{ mnDraw(); }catch(e){} try{ stAtDraw(); }catch(e){}
   const q=$('qkCard'); if(q) q.hidden=!canW()||!keeper();
   if(!keeper()) $('mnCard').hidden=true;
   voucherDraw();
@@ -366,7 +385,7 @@ $('pdList').addEventListener('click',async e=>{ const b=e.target.closest('button
   if(b.hasAttribute('data-cp')){ const ok=await copyAll(line(r)); say(ok?'کپی شد — در سندپرداز بچسبانید':'کپی نشد',!ok); return; }
   if(b.hasAttribute('data-bk')){ bkOpen=bkOpen===r.id?'':r.id; pdDraw(); const i=document.querySelector(`.pd[data-id="${CSS.escape(r.id)}"] [data-bkt]`); if(i) try{ i.focus(); }catch(x){} return; }
   if(b.hasAttribute('data-bks')){ const tx=String(c.querySelector('[data-bkt]').value||'').trim().slice(0,120); if(!tx){ say('بنویسید چه چیزی را درست کند',true); return; } r.back={t:tx,d:todayKey(),by:me()}; bkOpen=''; render(); say('به انباردار برگشت'); return; }
-  if(b.hasAttribute('data-unbk')){ delete r.back; render(); return; } });
+  if(b.hasAttribute('data-unbk')){ if(r.back)r.returnLog=[...(r.returnLog||[]),{...r.back,cancelledAt:new Date().toISOString()}];delete r.back;render();return; } });
 $('pdList').addEventListener('keydown',e=>{ const i=e.target.closest('[data-doc]'); if(i && e.key==='Enter'){ e.preventDefault(); const ok=i.closest('.sheet305').querySelector('[data-ok]'); if(ok) ok.click(); } });
 /* ---- بارگذاری فایل موجودی سندپرداز (همان قاعده برنامه هفتگی انبار) ---- */
 const MOVED={'40240034':'966651','40370067':'967281'};
