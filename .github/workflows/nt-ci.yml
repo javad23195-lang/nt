@@ -1,0 +1,49 @@
+name: NT build and tests
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nt-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: _dev/package.json
+
+      - name: Install Node dependencies
+        working-directory: _dev
+        run: npm install
+
+      - name: Install Chromium
+        working-directory: _dev
+        run: npx playwright install --with-deps chromium
+
+      - name: Build application
+        working-directory: _dev
+        run: ./build.sh
+
+      - name: Run test suite
+        working-directory: _dev
+        run: npm test
