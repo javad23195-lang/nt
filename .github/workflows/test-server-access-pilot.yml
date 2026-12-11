@@ -1,0 +1,15 @@
+name: Test isolated warehouse authorization
+on:
+  push:
+    branches: [maintenance/server-access-pilot]
+permissions:
+  contents: read
+jobs:
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s pilot-access
+      - run: node --check pilot-access/app.js
+      - run: python3 -m venv /tmp/nt-browser && /tmp/nt-browser/bin/pip install playwright==1.51.0
+      - run: /tmp/nt-browser/bin/python pilot-access/browser_flow.py
