@@ -1,0 +1,13 @@
+name: Test isolated warehouse authorization
+on:
+  push:
+    branches: [maintenance/server-access-pilot]
+permissions:
+  contents: read
+jobs:
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s pilot-access
+      - run: node --check pilot-access/app.js
