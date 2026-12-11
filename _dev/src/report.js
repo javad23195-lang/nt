@@ -150,7 +150,10 @@ function workbook(S){
   S.forEach(sh=>{
     const ws=X.utils.aoa_to_sheet(sh.aoa);
     const w=[]; sh.aoa.forEach((row,i)=>{ if(i<sh.head) return; row.forEach((c,j)=>{ const l=String(c==null?'':c).length; w[j]=Math.max(w[j]||6,Math.min(48,l+2)); }); });
-    ws['!cols']=w.map(x=>({wch:x}));
+    ws['!cols']=w.map(x=>({wch:Math.max(12,Math.min(52,Math.ceil(x*1.15)))}));
+    if(sh.head>0 && w.length>1){
+      ws['!merges']=sh.aoa.slice(0,sh.head).flatMap((row,r)=>row.length===1?[{s:{r,c:0},e:{r,c:w.length-1}}]:[]);
+    }
     const hr=sh.aoa[sh.head]||[]; const nRows=sh.name==='خلاصه توقف'?sh.aoa.findIndex((r,i)=>i>sh.head && !r.length):sh.aoa.length;
     if(hr.length && (nRows<0?sh.aoa.length:nRows)>sh.head+1) ws['!autofilter']={ref:X.utils.encode_range({s:{r:sh.head,c:0},e:{r:(nRows<0?sh.aoa.length:nRows)-1,c:hr.length-1}})};
     X.utils.book_append_sheet(wb,ws,sh.name);
@@ -308,7 +311,7 @@ function open(){
       await loadLib();
       const S=sheets(collect(f,t),f,t,sel);
       const name='NT-report-'+f.replace(/\//g,'-')+'_'+t.replace(/\//g,'-')+'.xlsx';   // نام لاتین: در همه مرورگرها و سیستم‌ها درست ذخیره می‌شود
-      const buf=window.XLSX.write(workbook(S),{bookType:'xlsx',type:'array',compression:true});
+      const buf=window.ntXl.reportFile(workbook(S),S);
       const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       const a=document.createElement('a'); a.href=url; a.download=name; a.rel='noopener'; a.style.display='none';
       document.body.appendChild(a); a.click(); setTimeout(()=>{ try{ a.remove(); URL.revokeObjectURL(url); }catch(e){} },8000);
@@ -329,7 +332,7 @@ async function finance(aoa,name){
   for(let r=1;r<n;r++) for(const c of [18,19]){ const a=X.utils.encode_cell({r,c}); if(ws[a] && ws[a].t==='n') ws[a].z='#,##0'; }
   if(n>1) ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:n-1,c:Math.max(R.e.c,19)}})};
   X.utils.book_append_sheet(wb,ws,'SHENASNAMEH'); wb.Workbook={Views:[{RTL:true}]};
-  const buf=X.write(wb,{bookType:'xlsx',type:'array',compression:true});
+  const buf=window.ntXl.reportFile(wb,[{name:'SHENASNAMEH',aoa,head:0}]);
   const url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const el=document.createElement('a'); el.href=url; el.download=String(name||'NT-finance.xlsx').replace(/[^\w.\-]/g,'_'); el.rel='noopener'; el.style.display='none';
   document.body.appendChild(el); el.click(); setTimeout(()=>{ try{ el.remove(); URL.revokeObjectURL(url); }catch(e){} },8000);

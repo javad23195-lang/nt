@@ -82,5 +82,73 @@
     if(o.share){ try{ const f=new File([buf],fname,{type}); if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:o.title||fname}); return 'share'; } }catch(e){ if(e && e.name==='AbortError') return 'cancel'; } }
     const url=URL.createObjectURL(new Blob([buf],{type})), a=document.createElement('a'); a.href=url; a.download=fname; a.rel='noopener'; a.style.display='none';
     document.body.appendChild(a); a.click(); setTimeout(()=>{ try{ a.remove(); URL.revokeObjectURL(url); }catch(e){} },8000); return fname; }
-  window.ntXl={table,build};
+  // Apply the report theme to the OOXML emitted by SheetJS. Keep cell values,
+  // column positions, filters and formulas available to existing Excel imports.
+  function reportFile(workbook, layouts){
+    const X=window.XLSX, C=X.CFB;
+    const archive=C.read(new Uint8Array(X.write(workbook,{bookType:'xlsx',type:'array'})),{type:'buffer'});
+    const parser=new DOMParser(),serializer=new XMLSerializer(),decoder=new TextDecoder();
+    const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    function edit(path,change){
+      const entry=C.find(archive,'/'+path);
+      const doc=parser.parseFromString(decoder.decode(entry.content),'application/xml');
+      change(doc);
+      entry.content=enc.encode(serializer.serializeToString(doc));entry.size=entry.content.length;
+    }
+    const add=(parent,name,attrs={})=>{
+      const el=parent.ownerDocument.createElementNS(ns,name);
+      for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));
+      parent.appendChild(el);return el;
+    };
+    const styles=C.find(archive,'/xl/styles.xml');
+    // Preserve fractional totals and quantities to Excel's stored precision.
+    const theme=STY.replace('count="15"','count="16"').replace('</cellXfs>',
+      '<xf numFmtId="164" fontId="4" fillId="6" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs>');
+    styles.content=enc.encode(theme);styles.size=styles.content.length;
+    layouts.forEach((layout,i)=>edit('xl/worksheets/sheet'+(i+1)+'.xml',doc=>{
+      const root=doc.documentElement,find=name=>root.getElementsByTagNameNS(ns,name)[0];
+      const head=layout.head||0, first=layout.aoa[head]||[], width=first.length;
+      const pr=find('sheetPr')||root.insertBefore(doc.createElementNS(ns,'sheetPr'),root.firstChild);
+      (find('pageSetUpPr')||add(pr,'pageSetUpPr')).setAttribute('fitToPage','1');
+      const view=find('sheetView');
+      view.setAttribute('rightToLeft','1');view.setAttribute('showGridLines','0');
+      view.insertBefore(add(view,'pane',{ySplit:head+1,topLeftCell:'A'+(head+2),activePane:'bottomLeft',state:'frozen'}),view.firstChild);
+      const sizes=workbook.Sheets[layout.name]['!cols']||[];
+      for(const row of root.getElementsByTagNameNS(ns,'row')){
+        const r=Number(row.getAttribute('r'))-1,values=layout.aoa[r]||[];
+        const header=r===head||(layout.name==='خلاصه توقف'&&values[0]==='علت'&&values[1]==='گروه');
+        const total=layout.name==='خلاصه توقف'&&values[0]==='جمع',striped=(r-head)%2===0;
+        let lines=1;
+        for(const cell of row.getElementsByTagNameNS(ns,'c')){
+          const j=X.utils.decode_cell(cell.getAttribute('r')).c,v=values[j];
+          const numeric=typeof v==='number',idColumn=/^(کد|شماره)/.test(first[j]||'');
+          const style=r<head?(r===0?1:2):header?3:total?(numeric?15:10):numeric&&!idColumn?(striped?7:6):(striped?5:4);
+          cell.setAttribute('s',String(style));
+          if(r>=head){
+            const available=Math.max(6,(sizes[j]?.wch||14)-3);
+            const needed=String(v??'').split(/\r?\n/).reduce((count,line)=>count+Math.max(1,Math.ceil(line.length/available)),0);
+            lines=Math.max(lines,needed);
+          }
+        }
+        row.setAttribute('ht',String(r<head?(r===0?36:32):Math.min(220,Math.max(header?36:23,lines*16+8))));
+        row.setAttribute('customHeight','1');
+      }
+      const margins=find('pageMargins')||add(root,'pageMargins',{left:0.3,right:0.3,top:0.55,bottom:0.55,header:0.22,footer:0.22});
+      const setup=add(root,'pageSetup',{paperSize:9,orientation:width>5?'landscape':'portrait',fitToWidth:1,fitToHeight:0});
+      const ignored=find('ignoredErrors');
+      if(ignored)root.insertBefore(margins,ignored);
+      margins.after(setup);
+      const foot=add(root,'headerFooter');
+      setup.after(foot);
+      add(foot,'oddHeader').textContent='&Rسامانه نت معدن&C'+layout.name;
+      add(foot,'oddFooter').textContent='&Cصفحه &P از &N';
+    }));
+    edit('xl/workbook.xml',doc=>{
+      const root=doc.documentElement;
+      const names=root.getElementsByTagNameNS(ns,'definedNames')[0]||add(root,'definedNames');
+      layouts.forEach((s,i)=>{add(names,'definedName',{name:'_xlnm.Print_Titles',localSheetId:i}).textContent="'"+s.name.replace(/'/g,"''")+"'!$"+(s.head+1)+':$'+(s.head+1)});
+    });
+    return new Uint8Array(C.write(archive,{fileType:'zip',type:'buffer',compression:true}));
+  }
+  window.ntXl={table,build,reportFile};
 })();
