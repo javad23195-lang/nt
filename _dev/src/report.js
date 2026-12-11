@@ -180,9 +180,76 @@ function ensureDlg(){
   document.body.appendChild(d);
 }
 function mask(el){ let g=latin(el.value).replace(/\D/g,'').slice(0,8), o=g.slice(0,4); if(g.length>4) o+='/'+g.slice(4,6); if(g.length>6) o+='/'+g.slice(6,8); if(o!==el.value) el.value=o; }
+function fleetView(from,to){
+  const host=$('fleetBody');
+  host.replaceChildren();
+  if(window.ntLocked||window.ntSync?.pinLocked)return;
+  const stops=window.ntStops;
+  if(!Number.isFinite(stops.reportDay(from))||!Number.isFinite(stops.reportDay(to,true))||from>to){
+    host.textContent='بازه تاریخ را بررسی کنید.';return;
+  }
+  const allowedDevices=window.ntSync?.myDevs?.();
+  const opts={shift:canSee('توقف شیفت'),prog:canSee('برنامه روزانه'),
+    acceptDevice:name=>!allowedDevices||allowedDevices.includes(name)};
+  const {rows}=stops.period(from,to,opts);
+  const devices=new Map(),causes=new Map();
+  function add(tag,parent,text){
+    const el=document.createElement(tag);
+    if(text!==undefined)el.textContent=text;
+    parent.append(el);return el;
+  }
+  const stamp=minutes=>fa(hm(minutes));
+  const order=(a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'fa');
+  function openAtEnd(row){
+    if(row.src!=='توقف شیفت')return false;
+    if(!row.to)return true;
+    const start=stops.reportDay(row.day);
+    const end=row.toD?stops.reportDay(row.toD):start+(stops.mins(row.to)<stops.mins(row.from)?1:0);
+    return end*1440+stops.mins(row.to)>(stops.reportDay(to,true)+1)*1440;
+  }
+  let total=0,openCount=0;
+  for(const row of rows){
+    if(!devices.has(row.dev))devices.set(row.dev,{rows:[],total:0,em:0,pm:0,idle:0,causes:new Map()});
+    const dev=devices.get(row.dev),minutes=row.periodMin??0;
+    dev.rows.push(row);dev.total+=minutes;dev[row.cls]+=minutes;total+=minutes;
+    if(openAtEnd(row))openCount++;
+    if(minutes){
+      dev.causes.set(row.cause,(dev.causes.get(row.cause)||0)+minutes);
+      causes.set(row.cause,(causes.get(row.cause)||0)+minutes);
+    }
+  }
+  add('h3',host,'گزارش توقف ناوگان');
+  add('small',host,fa(from)+' تا '+fa(to)+' · ساعت و دقیقه');
+  if(!rows.length){add('p',host,'در این بازه توقفی ثبت نشده است.');return}
+  add('p',host,'مجموع مدت ثبت‌شده '+stamp(total)+' · '+fa(devices.size)+' دستگاه · '+fa(openCount)+' توقف باز در پایان بازه');
+  add('h4',host,'دستگاه‌ها به ترتیب مدت توقف');
+  for(const [name,dev] of [...devices].sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0],'fa'))){
+    const detail=add('details',host);detail.className='sycard';
+    add('summary',detail,name+' · '+stamp(dev.total));
+    add('p',detail,'خرابی '+stamp(dev.em)+' | سرویس '+stamp(dev.pm)+' | توقف عملیاتی '+stamp(dev.idle));
+    const leading=[...dev.causes].sort(order)[0];
+    if(leading)add('p',detail,'بیشترین زمان برای '+leading[0]+' · '+stamp(leading[1]));
+    const list=add('ul',detail);
+    for(const row of dev.rows){
+      const when=[fa(row.day),fa(row.from),row.toD?fa(row.toD):'',fa(row.to)].filter(Boolean).join(' ');
+      const duration=row.periodMin===null?'مدت نامشخص':stamp(row.periodMin);
+      add('li',list,[when,row.cause,duration,openAtEnd(row)?'باز در پایان بازه':''].filter(Boolean).join(' — '));
+    }
+  }
+  if(causes.size){
+    add('h4',host,'علت‌ها به ترتیب مدت توقف');
+    const ranked=[...causes].sort(order);
+    for(const [cause,minutes] of ranked){
+      const line=add('div',host);
+      add('span',line,cause+' · '+stamp(minutes)+' ');
+      const bar=add('meter',line);bar.min=0;bar.max=ranked[0][1];bar.value=minutes;bar.setAttribute('aria-label',cause);
+    }
+  }
+}
 function open(){
   ensureDlg();
   const cur=monthRange(0), prev=monthRange(-1), parts=PARTS.filter(p=>[].concat(p.tab).some(canSee));
+  $('ntRpH').textContent='گزارش‌ها';
   $('ntRpBody').innerHTML=`
     <p>یک فایل اکسل با چند برگه ساخته و دانلود می‌شود. ستون‌ها راست‌به‌چپ و عددها قابل جمع هستند.</p>
     <div class="sycard"><h3>بازه</h3>
@@ -193,6 +260,7 @@ function open(){
         <label>از تاریخ<input type="text" id="rpFrom" inputmode="numeric" placeholder="1405/07/01" style="direction:ltr" value="${esc(cur[0])}"></label>
         <label>تا تاریخ<input type="text" id="rpTo" inputmode="numeric" placeholder="1405/07/30" style="direction:ltr" value="${esc(today())}"></label>
       </div></div>
+    ${parts.some(p=>p.k==='stops')?'<details id="fleetReport" class="sycard"><summary>گزارش ماهانه توقف ناوگان</summary><div id="fleetBody"></div></details>':''}
     <div class="sycard"><h3>برگه‌ها</h3>
       ${parts.map(p=>`<label class="chk"><input type="checkbox" data-k="${p.k}" checked>${esc(p.label)} <small id="rpN_${p.k}" style="display:inline;margin-inline-start:6px"></small></label>`).join('')}
     </div>
@@ -203,7 +271,24 @@ function open(){
   const range=()=>{ const v=document.querySelector('input[name="rpR"]:checked').value;
     if(v==='cur') return cur; if(v==='prev') return prev; return [nd($('rpFrom').value),nd($('rpTo').value)]; };
   const msg=(t,bad)=>{ const m=$('rpMsg'); m.textContent=t||''; m.className='symsg'+(bad?' bad':''); };
+  const fleet=$('fleetReport');
+  const refreshFleet=()=>{
+    if(!fleet?.open)return;
+    const [from,end]=range();
+    const mode=document.querySelector('input[name="rpR"]:checked').value;
+    let to=mode==='cur'?today():end;
+    if(mode==='prev'){
+      const last=window.ntStops.reportDay(end,true);
+      for(let d=29;d<=31;d++){
+        const candidate=end.slice(0,8)+p2(d);
+        if(window.ntStops.reportDay(candidate)===last){to=candidate;break}
+      }
+    }
+    fleetView(from,to);
+  };
+  if(fleet)fleet.ontoggle=refreshFleet;
   const counts=()=>{
+    refreshFleet();
     const [f,t]=range(); if(!f||!t){ parts.forEach(p=>{ const e=$('rpN_'+p.k); if(e) e.textContent=''; }); return; }
     const R=collect(f,t);
     parts.forEach(p=>{ const e=$('rpN_'+p.k); if(e) e.textContent='('+fa(R[p.k].length)+' ردیف)'; });
