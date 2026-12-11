@@ -34,14 +34,16 @@ function kpRender(){
   const box=$('kpis'); if(!box) return;
   const T=parseKey(K), C=[];
   /* ۱) توقف */
-  try{ const N=parent.ntStops; if(N && N.list){
+  try{ const N=parent.ntStops; if(N && N.period){
     const mStart=mkKey(T.y,T.m,1), pm=T.m===1?12:T.m-1, py=T.m===1?T.y-1:T.y, pStart=mkKey(py,pm,1), pEnd=mkKey(py,pm,Math.min(T.d,MLEN(pm)));
-    const sum=L=>L.reduce((a,x)=>a+(x.min||0),0);
-    const cur=sum(N.list(mStart,K)), prev=sum(N.list(pStart,pEnd));
+    const allowed=n=>!parent.ntSync||parent.ntSync.canSee(n);
+    const scope={shift:allowed('توقف شیفت'),prog:allowed('برنامه روزانه')};
+    const sum=(a,b)=>N.period(a,b,scope).rows.reduce((v,r)=>v+(r.periodMin||0),0);
+    const cur=sum(mStart,K),prev=sum(pStart,pEnd);
     const days=[]; let k=K; for(let q=0;q<30;q++){ days.unshift(k); k=kpPrev(k); }
-    const all=N.list(days[0],K), per={}; all.forEach(x=>{ per[x.day]=(per[x.day]||0)+(x.min||0); });
+    const per=N.period(days[0],K,scope).daily;
     const h=Math.round(cur/6)/10;
-    C.push({k:'stop',t:'توقف این ماه',v:fa(h)+' <small>ساعت</small>',d:kpDelta(cur,prev),sp:kpSpark(days.map(x=>per[x]||0)),go:'توقف شیفت'});
+    C.push({k:'stop',t:'توقف این ماه',v:fa(h)+' <small>ساعت</small>',d:kpDelta(cur,prev),sp:kpSpark(days.map(x=>per[N.reportDay(x)]||0)),go:'توقف شیفت'});
   } }catch(e){}
   /* ۲) سرویس */
   try{ const items=LS('nt_svc_v1'); if(Array.isArray(items)&&items.length&&window.ntSvc){

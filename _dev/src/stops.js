@@ -67,6 +67,77 @@ function list(from,to,opt){
   out.sort((a,b)=>a.day.localeCompare(b.day)||(SHIFT_ORDER[a.sh]??9)-(SHIFT_ORDER[b.sh]??9)||(mins(a.from)??0)-(mins(b.from)??0));
   return out;
 }
+// Minute offsets use the Persian calendar, including leap-year boundaries.
+const yearStarts=new Map();
+const persianDay=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'});
+function yearStart(y){
+  if(!yearStarts.has(y)){
+    for(let d=18;d<=23;d++){
+      const time=Date.UTC(y+621,2,d);
+      const parts=Object.fromEntries(persianDay.formatToParts(time).map(x=>[x.type,x.value]));
+      if(+parts.year===y&&+parts.month===1&&+parts.day===1){yearStarts.set(y,time/86400000);break;}
+    }
+  }
+  return yearStarts.get(y);
+}
+function reportDay(date,capEnd=false){
+  const normalized=nd(date);
+  if(!normalized)return NaN;
+  const [y,m,d]=normalized.split('/').map(Number);
+  const limit=m<=6?31:m<12?30:yearStart(y+1)-yearStart(y)-336;
+  if(m<1||m>12||d<1||d>limit&&!(capEnd&&d===31))return NaN;
+  return yearStart(y)+(m<=6?(m-1)*31:186+(m-7)*30)+Math.min(d,limit)-1;
+}
+function period(from,to,opt){
+  const lo=reportDay(from)*1440,hi=(reportDay(to,true)+1)*1440;
+  const rows=[],segments=[],daily=Object.create(null);
+  if(!(hi>lo))return {rows,daily};
+  function allocate(row,start,end){
+    while(start<end){
+      const day=Math.floor(start/1440),next=Math.min(end,(day+1)*1440);
+      row.periodMin+=next-start;
+      daily[day]=(daily[day]||0)+next-start;
+      start=next;
+    }
+  }
+  for(const row of list('1300/01/01',to,opt)){
+    if(window.ntDept && !window.ntDept.mine(row.dev))continue;
+    if(opt?.acceptDevice && !opt.acceptDevice(row.dev))continue;
+    const day=reportDay(row.day),base=day*1440;
+    if(!Number.isFinite(base))continue;
+    if(row.src==='برنامه روزانه'){
+      if(base>=lo){row.periodMin=row.min;rows.push(row);daily[day]=(daily[day]||0)+row.min}
+      continue;
+    }
+    const a=mins(row.from),b=mins(row.to);
+    const last=row.toD?reportDay(row.toD):day+(b!==null&&a!==null&&b<a?1:0);
+    const start=base+a,end=last*1440+b;
+    if(a===null||b===null||!Number.isFinite(end)||end<start){
+      if(base>=lo||!row.to){row.periodMin=null;rows.push(row)}
+      continue;
+    }
+    if(end<=lo||start>=hi)continue;
+    row.periodMin=0;rows.push(row);
+    const add=(l,r)=>{if(r>l&&r>lo&&l<hi)segments.push({row,start:Math.max(lo,l),end:Math.min(hi,r),original:start})};
+    // Preserve the form's existing break policy for explicitly multi-day stops.
+    if(last>day&&row.toD){add(start,end);continue}
+    let cursor=start;
+    for(let n=day;n<=last;n++)for(const pause of BREAKS){
+      const l=n*1440+pause.from,r=n*1440+pause.to;
+      if(r<=cursor||l>=end)continue;
+      add(cursor,Math.min(end,l));cursor=Math.max(cursor,r);
+    }
+    add(cursor,end);
+  }
+  segments.sort((a,b)=>a.start-b.start||a.original-b.original);
+  const covered=new Map();
+  for(const s of segments){
+    const id=key(s.row.dev),cursor=covered.get(id)??lo;
+    allocate(s.row,Math.max(cursor,s.start),s.end);
+    covered.set(id,Math.max(cursor,s.end));
+  }
+  return {rows,daily};
+}
 /** اضافه‌کار (کار خارج از ساعت کاری): کلید «روز|اضافه» در همان nt_tavaqof_v1، فهرست work */
 function work(from,to){ const tv=LS('nt_tavaqof_v1')||{}, out=[];
   Object.keys(tv).forEach(k=>{ const [d,sh]=k.split('|'), day=nd(d); if(sh!=='اضافه' || !day || day<from || day>to) return;
@@ -82,5 +153,5 @@ function openShiftOn(date){
     return !!endDay && endDay>day;
   });
 }
-window.ntStops={openShiftOn,dnum,mins,TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
+window.ntStops={period,reportDay,openShiftOn,dnum,mins,TRACKED,BROKEN,IDLE,SERVICE,CLS,tracked,list,toMin,dur,clsOf,HOURS,BREAKS,brk,work};
 })();

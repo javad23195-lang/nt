@@ -43,7 +43,7 @@ JS=r"""
   const W2={bad:'خراب',wa:'منتظر',svc:'در سرویس',ok:'در کار',off:'پایان کار'};
   const CV='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const gOf=n=>{ try{ return parent.ntDept?parent.ntDept.of(n):'سایر'; }catch(e){ return 'سایر'; } };
-  const monStop=()=>{ const r={}; try{ const T=parseKey(K); parent.ntStops.list(mkKey(T.y,T.m,1),K).forEach(x=>{ if(x&&x.min>0){ const k=flKey(x.dev); r[k]=(r[k]||0)+x.min; } }); }catch(e){} return r; };
+  const monStop=()=>{ const r={}; try{ const T=parseKey(K); parent.ntStops.period(mkKey(T.y,T.m,1),K,{shift:!parent.ntSync||parent.ntSync.canSee("توقف شیفت"),prog:!parent.ntSync||parent.ntSync.canSee("برنامه روزانه")}).rows.forEach(x=>{ if(x&&x.periodMin>0){ const k=flKey(x.dev); r[k]=(r[k]||0)+x.periodMin; } }); }catch(e){} return r; };
   const useOf=()=>{ const r={}; try{ const L=window.ntSvc?ntSvc.latest(LS('nt_daftar_v1')||[]):{}; Object.keys(L).forEach(n=>{ r[flKey(n)]=L[n].val; }); }catch(e){} return r; };
   const num=v=>fa(Math.round(v).toLocaleString('en-US')).replace(/,/g,'٬');
   flRender=function(){

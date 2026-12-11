@@ -15,7 +15,7 @@ K=t[k0:k1]
 def kr(a,b,n=1):
     global K
     assert K.count(a)==n,(a[:70],K.count(a)); K=K.replace(a,b)
-kr("try{ const N=parent.ntStops; if(N && N.list){","try{ const N0=parent.ntStops; const N=N0&&N0.list?{list:(a,b,o)=>N0.list(a,b,o).filter(x=>ntIn(x.dev))}:null; if(N && N.list){")
+kr("const scope={shift:allowed", "const scope={acceptDevice:ntIn,shift:allowed")
 kr("const A=ntSvc.all(items,LS('nt_daftar_v1')||[],K)","const A=ntSvc.all(items.filter(x=>x&&ntIn(x.dev)),LS('nt_daftar_v1')||[],K)")
 kr("const sh=LS('nt_sh8_v1'), rows=(sh&&Array.isArray(sh.rows))?sh.rows:[];","const sh=LS('nt_sh8_v1'), rows=((sh&&Array.isArray(sh.rows))?sh.rows:[]).filter(r=>r&&ntIn(r.dev));")
 kr("const mk=LS('nt_moshkel_v1'), rows=(mk&&Array.isArray(mk.rows))?mk.rows:[];","const mk=LS('nt_moshkel_v1'), rows=((mk&&Array.isArray(mk.rows))?mk.rows:[]).filter(r=>r&&ntIn(r.dev));")

@@ -37,8 +37,8 @@ function svcOf(dev){
 }
 function stopsMonth(dev){
   if(!window.ntStops) return null; const sh=canSee('توقف شیفت'), pg=canSee('برنامه روزانه'); if(!sh&&!pg) return null;
-  const t=today(); if(!t) return null; const L=ntStops.list(t.slice(0,8)+'01',t.slice(0,8)+'31',{shift:sh,prog:pg}).filter(x=>isDev(dev,x.dev));
-  return {min:L.reduce((a,x)=>a+(x.min||0),0),n:L.length,open:L.some(x=>x.min===null)};
+  const t=today(); if(!t) return null; const L=ntStops.period(t.slice(0,8)+'01',t,{shift:sh,prog:pg}).rows.filter(x=>isDev(dev,x.dev));
+  return {min:L.reduce((a,x)=>a+(x.periodMin||0),0),n:L.length,open:L.some(x=>!x.to&&x.src==='توقف شیفت')};
 }
 function costMonth(dev){
   if(!canSee('شناسنامه') || !window.ntCost) return null; const t=today(); if(!t) return null;

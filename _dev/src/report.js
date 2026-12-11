@@ -70,7 +70,7 @@ function collect(from,to){
   const In=d=>d && d>=from && d<=to;
   const R={};
   /* توقف‌ها: قاعده مشترک stops.js (دستگاه‌های تولید از فرم توقف، بقیه از برنامه روزانه) */
-  R.stops=window.ntStops.list(from,to,{shift:canSee('توقف شیفت'),prog:canSee('برنامه روزانه')});
+  R.stops=window.ntStops.period(from,to,{shift:canSee('توقف شیفت'),prog:canSee('برنامه روزانه')}).rows;
   /* قرائت */
   const daf=(LS('nt_daftar_v1')||[]).filter(x=>x && x.dev).map(x=>Object.assign({},x,{date:nd(x.date)})).filter(x=>x.date);
   R.read=daf.filter(x=>In(x.date)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.dev).localeCompare(String(b.dev),'fa'));
@@ -100,10 +100,10 @@ function sheets(R,from,to,sel){
     const per={}, cause={}, G=window.ntStops.CLS;
     R.stops.forEach(x=>{
       const P=per[x.dev]||(per[x.dev]={n:0,t:0,em:0,pm:0,idle:0,open:0,src:{}}); P.n++; P.src[x.src]=1;
-      if(x.min===null) P.open++; else { P.t+=x.min; P[x.cls]+=x.min; }
-      const C=cause[x.cause]||(cause[x.cause]={g:{},n:0,t:0}); C.n++; C.g[G[x.cls]]=1; if(x.min!==null) C.t+=x.min;
+      if(x.periodMin===null){if(!x.to)P.open++} else { P.t+=x.periodMin; P[x.cls]+=x.periodMin; }
+      const C=cause[x.cause]||(cause[x.cause]={g:{},n:0,t:0}); C.n++; C.g[G[x.cls]]=1; if(x.periodMin!==null) C.t+=x.periodMin;
     });
-    const aoa=[[ 'خلاصه توقف — '+made ],['بیل، لودر و کامیون: از فرم توقف (ساعت دقیق). بقیه دستگاه‌ها: «مدت توقف» برنامه روزانه.'],
+    const aoa=[[ 'خلاصه توقف — '+made ],['مدت در بازه گزارش محاسبه شده است. دقایق مشترک یک دستگاه یک بار و به ترتیب شروع در جدول علت‌ها منظور می‌شود. مدت برنامه روزانه از ثبت کاربر است.'],
       ['دستگاه','منبع','تعداد توقف','جمع مدت (ساعت)','جمع مدت (س:د)','خرابی (ساعت)','سرویس و نگهداری (ساعت)','سالم ولی کار نکرد (ساعت)','هنوز متوقف']];
     const devs=Object.keys(per).sort((a,b)=>per[b].t-per[a].t);
     devs.forEach(d=>{ const P=per[d]; aoa.push([d,Object.keys(P.src).join('، '),P.n,hrs(P.t),hm(P.t),hrs(P.em),hrs(P.pm),hrs(P.idle),P.open]); });
@@ -113,8 +113,8 @@ function sheets(R,from,to,sel){
     aoa.push([],['علت','گروه','تعداد','جمع مدت (ساعت)','جمع مدت (س:د)']);
     Object.keys(cause).sort((a,b)=>cause[b].t-cause[a].t).forEach(c=>{ const C=cause[c]; aoa.push([c,Object.keys(C.g).join('، '),C.n,hrs(C.t),hm(C.t)]); });
     S.push({name:'خلاصه توقف',aoa,head:2});
-    const L=[['تاریخ','شیفت','دستگاه','از ساعت','تا ساعت','مدت (دقیقه)','مدت (س:د)','علت','گروه علت','منبع','توضیح','ثبت‌کننده']];
-    R.stops.forEach(x=>{ L.push([x.day,x.sh,x.dev,x.from,x.src==='توقف شیفت'?(x.to||'هنوز متوقف'):'',x.min===null?'':x.min,x.min===null?'':hm(x.min),x.cause,G[x.cls],x.src,x.note,x.by]); });
+    const L=[['تاریخ','شیفت','دستگاه','از ساعت','تا ساعت','مدت (دقیقه)','مدت (س:د)','علت','گروه علت','منبع','توضیح','ثبت‌کننده','دقیقه منظورشده در بازه','تاریخ پایان ثبت‌شده']];
+    R.stops.forEach(x=>{ L.push([x.day,x.sh,x.dev,x.from,x.src==='توقف شیفت'?(x.to||'هنوز متوقف'):'',x.min===null?'':x.min,x.min===null?'':hm(x.min),x.cause,G[x.cls],x.src,x.note,x.by,x.periodMin??'',x.toD||'']); });
     S.push({name:'توقف‌ها',aoa:L,head:0});
   }
   if(sel.read){
