@@ -44,6 +44,12 @@ jobs:
         working-directory: _dev
         run: ./build.sh
 
+      - name: Install FFmpeg for the QR camera test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
+
       - name: Run test suite
         working-directory: _dev
         run: npm test
