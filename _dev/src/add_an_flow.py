@@ -128,7 +128,7 @@ const me=()=>{ try{ return (S()&&S().myName&&S().myName())||''; }catch(e){ retur
 const sec=()=>{ try{ return (S()&&S().mySec&&S().mySec())||''; }catch(e){ return ''; } };
 const keeper=()=>P()?.ntWs?.cur==='wh'||(sec()==='anbar'&&!S()?.mySecs?.().includes('pm'));
 const slip=r=>JSON.stringify([r.batch||r.id,r.dev,r.date,!!r.svc]);
-let staged=[];
+let staged=[], pausedDraft=null;
 let draftKey='', saved=null, ready=false;
 const note=document.createElement('div'), discard=document.createElement('button');
 note.setAttribute('role','status'); discard.type='button'; discard.hidden=true;
@@ -143,7 +143,7 @@ function restoreDraft(){
   try{
     const key=ownerKey();
     if(key===draftKey) return;
-    if(draftKey){staged=[];qReset();setDev('');qTyp='msr';typSync();drawStaged();qMsg('');}
+    if(draftKey){pausedDraft=null;staged=[];qReset();setDev('');qTyp='msr';typSync();drawStaged();qMsg('');}
     ready=false;draftKey=key;note.textContent='';discard.hidden=true;
     saved=localStorage.getItem(key);
     if(saved){
@@ -258,12 +258,30 @@ function qSave(more){ if(!currentDraft())return; if(!canW()||!keeper()){ qMsg('�
     }
     staged=[];drawStaged();persistDraft(true);
   }else render();
-  qMsg((r?'اصلاح شد: ':'ثبت شد: ')+dev+' · اعلام به نت پس از همگام‌سازی','ok'); qReset(); try{ $('qItem').focus(); }catch(e){} }
+  qMsg((r?'اصلاح شد: ':'ثبت شد: ')+dev+' · اعلام به نت پس از همگام‌سازی','ok'); finishEdit(); try{ $('qItem').focus(); }catch(e){} }
+function finishEdit(){
+  qReset();
+  if(!pausedDraft)return;
+  const d=pausedDraft;pausedDraft=null;
+  staged=d.lines;drawStaged();setDev(d.dev);qTyp=d.typ;typSync();
+  $('qDate').value=d.date;$('qItem').value=d.item;$('qQty').value=d.qty;
+  if(d.pick)pickItem(d.pick);
+  discard.hidden=d.hidden;note.textContent=d.note;
+  currentDraft();
+}
 function qLoad(r){
-  if(saved||staged.length) return qMsg('ابتدا پیش‌نویس را ثبت یا پاک کنید','bad');
-  $('addLine').hidden=true; qEdit=r.id; setDev(r.dev||''); $('qItem').value=r.item||''; const L=cat().filter(x=>nk(x.n)===nk(r.item)); qPick=L[0]||null; if(qPick) pickItem(qPick);
+  if(!keeper()||!canW()||r.doc)return;
+  $('qkCard').scrollIntoView({block:'start'});
+  if(!currentDraft())return;
+  if(qEdit)return qMsg('ابتدا اصلاح جاری را ذخیره یا لغو کنید','bad');
+  // Keep the new slip separate from the existing row, including unsaved input.
+  pausedDraft={lines:staged,dev:$('qDev').value,typ:qTyp,date:$('qDate').value,
+    item:$('qItem').value,qty:$('qQty').value,pick:qPick,hidden:discard.hidden,note:note.textContent};
+  staged=[];drawStaged();qReset();discard.hidden=true;
+  note.textContent='در حال اصلاح ثبت قبلی'+(saved?'؛ پیش‌نویس پس از ذخیره یا انصراف برمی‌گردد.':'');
+  $('addLine').hidden=true; qEdit=r.id; setDev(r.dev||''); $('qItem').value=r.item||''; const L=cat().filter(x=>nk(x.n)===nk(r.item)); qPick=(r.code?L.find(x=>x.c===r.code):L[0])||null; if(qPick) pickItem(qPick);
   $('qQty').value=r.qty||''; $('qDate').value=r.date||todayKey(); qTyp=typOf(r)==='svc'?'svc':'msr'; typSync(); $('qGo').textContent='ذخیره اصلاح'; $('qCancel').hidden=false; qMsg('');
-  try{ $('qkCard').scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} }
+  $('qQty').focus({preventScroll:true}); }
 function typSync(){ document.querySelectorAll('#qTyp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===qTyp))); }
 /* ---- منتظر سندپرداز ---- */
 const uOf=r=>{ try{ return unitOf(r)||''; }catch(e){ return r.u||''; } };
@@ -368,7 +386,7 @@ $('qSug').addEventListener('click',e=>{ const b=e.target.closest('button[data-i]
 $('qQty').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); qSave(); } });
 $('qTyp').addEventListener('click',e=>{ const b=e.target.closest('button[data-t]'); if(!b) return; qTyp=b.dataset.t; typSync(); });
 $('qGo').addEventListener('click',qSave);
-$('qCancel').addEventListener('click',()=>{ qReset(); qMsg(''); });
+$('qCancel').addEventListener('click',()=>{ finishEdit(); qMsg(''); });
 $('mnList').addEventListener('click',e=>{ const b=e.target.closest('[data-ed]'); if(!b) return; const r=outRows.find(x=>x.id===b.closest('[data-id]').dataset.id); if(r) qLoad(r); });
 $('pdList').addEventListener('click',async e=>{ const b=e.target.closest('button'); if(!b) return;
   if(!canW()||keeper()) return;
