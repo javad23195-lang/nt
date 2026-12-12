@@ -12,6 +12,7 @@ for N,f,ic in [('میز خرید','kdesk.html','▤'),('لیست خرید','kbox
   t=open(f,encoding='utf-8').read()
   assert t.count('/*KH_COMMON_CSS*/')==1 and t.count('/*KH_COMMON_JS*/')==1, f
   t=t.replace('/*KH_COMMON_CSS*/',css).replace('/*KH_COMMON_JS*/',js)
+  if f=='kbox.html': t=t.replace('/*REY_JS*/',open('rey.js',encoding='utf-8').read())
   docs.append({"name":N,"icon":ic,"color":"#1B2430","b64":base64.b64encode(t.encode('utf-8')).decode('ascii')})
 s=s[:i]+json.dumps(docs,ensure_ascii=False)+s[j:]
 open(out,'w',encoding='utf-8').write(s); print('kharid2')

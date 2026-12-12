@@ -1005,6 +1005,9 @@ function viewUserEdit(id){
     <div class="sycard" id="syAccCard"><h3>دسترسی</h3><small id="syAccSub">پیش‌فرض بخش گذاشته می‌شود؛ هر ردیف را می‌توانید عوض کنید.</small>
       <div class="syaccm"><label class="chk"><input type="radio" name="syAcc" value="lim" ${lim?'checked':''}>محدود</label><label class="chk"><input type="radio" name="syAcc" value="full" ${lim?'':'checked'}>کامل — همه زبانه‌ها</label></div>
       <div id="syAclList" ${lim?'':'hidden'}>${aclRows(a)}</div></div>
+    <div class="sycard"><h3>تدارکات</h3>
+      <label class="chk"><input type="checkbox" id="syRey" ${u&&u.rey===1?'checked':''}>باکس ریحانی و افزودن از باکس خرید</label>
+      <small>فقط برای حساب آقای ریحانی با دسترسی مشاهده باکس سندپرداز. برنامه خصوصی روی مرورگر خودش ذخیره می‌شود.</small></div>
     <div class="sycard" id="syApCard"><h3>تایید پیش‌فاکتور</h3>
       <label class="chk"><input type="checkbox" id="syUAppr" ${u&&u.appr?'checked':''}>این کاربر پیش‌فاکتورهای بخش خرید را تایید یا رد می‌کند (مدیر)</label>
       <small>سیستم مدیر اصلی همیشه می‌تواند تایید کند.</small></div>
@@ -1077,6 +1080,11 @@ function viewUserEdit(id){
       const kh=secs.map(secOf).find(y=>y&&y.kh); if(kh&&kh.ag) X[nid].ag=kh.ag;
       const L=secsDevs(secs), sv=L.filter(n=>sees.has(n));
       if(D.length && !all){ if(sv.length) X[nid].sees=sv.slice(0,60); else if(D.length>1) X[nid].sees=L.slice(0,60); } }
+    if($('syRey').checked){
+      if(dev || (ac && !['r','w'].includes(ac['باکس سندپرداز'])))return msg('دسترسی دیدن یا ثبت باکس سندپرداز لازم است',true);
+      if(Object.keys(X).some(k=>k!==nid&&X[k].rey===1))return msg('مجوز باکس ریحانی قبلاً به حساب دیگری داده شده است',true);
+      X[nid].rey=1;
+    }else delete X[nid].rey;
     if($('syUNoPin').checked) X[nid].nopin=1; else delete X[nid].nopin;
     if(!dev && $('syUAppr').checked) X[nid].appr=1; else delete X[nid].appr;
     usersSet(X);
@@ -1694,7 +1702,19 @@ function touch(keys){
   try{ frames.forEach((f,i)=>{ if(!f || !f.dataset.loaded) return; const m=keysOfFrame(i); if((keys||[]).some(k=>m[k])) reloadFrame(i,true); }); }catch(e){}
 }
 function myName(){ try{ const u=cfg.uid && usersGet(); return (u && u[cfg.uid] && u[cfg.uid].name)||''; }catch(e){ return ''; } }
-window.ntSync={memUse,listsPut:w=>{ if(!isAdmin()) throw new Error('BAD'); return listsPut(w); },state:()=>({phase,note,stage,busy,mode:mode(),at:(st()||{}).at||''}),fmtAt,khForms:()=>KHFORMS.filter(n=>tabAcc(n)!=='h'),formLabel:n=>FLABEL[n]||n,T,lockNow,canLock:()=>pinNeeded(),get cfg(){ return cfg; },st,sync,collect,hashOf,mergeAll,baseGet,outgoing,usersGet,seenGet,canSee:n=>tabAcc(n)!=='h',
+let reyCache;
+function reyOwner(){
+ if(!cfg.uid||mode()!=='w'||pinLocked||window.ntLocked||myDevs()||tabAcc('باکس سندپرداز')==='h')return '';
+ const raw=localStorage.getItem(BASE);
+ if(!raw){reyCache=null;return ''}
+ if(reyCache?.raw!==raw){
+  try{reyCache={raw,users:usersGet(JSON.parse(raw)?.[UKEY]||'')}}catch(e){return ''}
+ }
+ const users=reyCache.users,u=users?.[cfg.uid];
+ if(!u||u.off||u.rey!==1||Object.values(users).filter(v=>v?.rey===1).length!==1)return '';
+ return JSON.stringify([cfg.d,cfg.uid]);
+}
+window.ntSync={reyOwner,memUse,listsPut:w=>{ if(!isAdmin()) throw new Error('BAD'); return listsPut(w); },state:()=>({phase,note,stage,busy,mode:mode(),at:(st()||{}).at||''}),fmtAt,khForms:()=>KHFORMS.filter(n=>tabAcc(n)!=='h'),formLabel:n=>FLABEL[n]||n,T,lockNow,canLock:()=>pinNeeded(),get cfg(){ return cfg; },st,sync,collect,hashOf,mergeAll,baseGet,outgoing,usersGet,seenGet,canSee:n=>tabAcc(n)!=='h',
   canWriteTab:n=>mode()!=='v' && tabAcc(n)==='w',touch,myName,myDevs,myDept:()=>(cfg.uid && mode()==='w' && typeof cfg.dept==='string')?cfg.dept:'',mySec:()=>(cfg.uid && typeof cfg.sec==='string')?cfg.sec:'',mySecs:()=>!cfg.uid?[]:(Array.isArray(cfg.secs)&&cfg.secs.length?cfg.secs.slice():(typeof cfg.sec==='string'&&cfg.sec?[cfg.sec]:[])),myRole:()=>(cfg.uid && /^[msr]$/.test(cfg.role||''))?cfg.role:'',
   canMoney:()=>!acl() || tabAcc('پیش‌فاکتور')!=='h' || tabAcc('فاکتور خرید')!=='h',secName:k=>{ const x=secOf(k); return x?x.n:''; },mySees:()=>(cfg.uid && Array.isArray(cfg.sees) && cfg.sees.length)?cfg.sees.slice():null,myAg:()=>(cfg.uid && (cfg.ag==='nb'||cfg.ag==='th'))?cfg.ag:'',canApprove:()=>isAdmin() || (!!cfg.uid && mode()==='w' && !!cfg.appr),get pinLocked(){ return pinLocked; }};
 init();
