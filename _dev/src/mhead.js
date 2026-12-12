@@ -143,6 +143,7 @@ function fill(){
   const khW=!!(window.ntWs && ntWs.cur==='kh');
   if($('ntDevBtn') && !khW) h+=`<button type="button" class="di" data-a="ntDevBtn">${ic('files',24)}<span>پرونده دستگاه‌ها</span></button>`;
   if($('ntQrScan') && !khW) h+=`<button type="button" class="di" data-a="ntQrScan">${ic('scan',24)}<span>اسکن QR دستگاه</span></button>`;
+  if(!khW && $('ntUnitSet')) h+='<button type="button" class="di" data-a="ntUnitSet">⚙ <span>تنظیم واحد</span></button>';
   if(th) h+=`<button type="button" class="di" data-a="ntThBtn" data-keep="1">${ic('theme',24)}<span>ظاهر</span><span class="v">${esc(thx)}</span></button>`;
   if(sy) h+=`<button type="button" class="di" data-a="ntSyBtn">${ic('sync',24)}<span>اطلاعات مشترک</span><span class="v">${esc(syx)}</span></button>`;
   if($('ntExitBtn')) h+=`<button type="button" class="di x" data-a="ntExitBtn">${ic('exit',24)}<span>خروج (بستن سامانه)</span></button>`;
