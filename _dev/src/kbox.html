@@ -262,7 +262,7 @@ body.tbl .bhd:has(+#bList:not(:has(.bx))){display:none}
   <div class="bview" role="group" aria-label="نمایش لیست"><button type="button" data-v="tbl">جدول</button><button type="button" data-v="card">کارت</button></div>
   <div class="selrow" id="bSelRow"></div>
   <div class="bhd" aria-hidden="true"><span></span><span>کالا</span><span>مقدار</span><span>وضعیت</span><span>کار</span><span></span></div>
-  <div id="bList"></div>
+  <div id="bList"></div><div id="reyPages" hidden></div>
   <details class="card w-only" id="bUnitsW" style="margin-top:16px"><summary style="font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center">واحد درخواست‌کننده‌ها&nbsp;<small id="bUnitsN" style="color:#4E5864"></small></summary>
     <p class="hint">برای هر درخواست‌کننده، واحدش را بنویسید یا از فهرست انتخاب کنید. کسی که برای دیگران ثبت می‌کند (مثل انبار) را خالی بگذارید؛ واحد از «دلیل نیاز» پیدا می‌شود. فقط در اطلاعات رمزشده ذخیره می‌شود.</p>
     <div id="bUnits"></div><datalist id="bUnitL"></datalist>
@@ -385,7 +385,7 @@ const FAC=()=>{ const a=LS(agK('nt_factor_v1'),[]); return Array.isArray(a)?a:[]
 let FM=new Map();
 const facOf=x=>x&&x.fac&&x.fac.id?FM.get(x.fac.id)||null:null;
 const rsOf=x=>{ const f=facOf(x); if(f&&f.rasid) return {n:String(f.rasid),d:f.rasidDate||''}; return x.rs||null; };
-const waitFac=x=>x.st==='me'&&!x.fac&&!x.rs;
+const waitFac=x=>x.reyOrigin&&!x.gone&&!x.st||x.st==='me'&&!x.reyRegistered&&!x.fac&&!x.rs;
 const waitRcv=x=>x.st==='me'&&!!x.fac&&!rsOf(x);
 const canFac=()=>W.box&&canWT('فاکتور خرید');
 const buyNow=new Set();
@@ -410,7 +410,7 @@ async function importBox(file,src){ src=src==='sabt'?'sabt':'mamur';
     let o=map.get(id)||alias.get(id), abs=false;
     /* قلمی که در «ثبت» بود و حالا شماره گزارش گرفته: همان قلم (با توضیح، عکس، ضروری و پیوندها) به «گزارش مأمور» می‌رود، نه قلم تازه */
     if(!o && f.pno){ const s=regMatch(map,f); if(s){ o=s; o.rid=id; o.qno=o.no; delete o.src; abs=true; moved++; } }
-    else if(o && f.pno) regDup(map,o,f);
+    else if(o && f.pno&&!o.reyPurchased) regDup(map,o,f);
     if(o){ Object.assign(o,f); if(o.gone && !o.dup){ delete o.gone; if(!abs) back++; } o.seen=TODAY; } else { map.set(id,Object.assign({id,add:TODAY,seen:TODAY},f)); nw++; } });
   let gone=0; map.forEach(o=>{ if(srcOf(o)===src && !o.mv && !seen.has(o.rid||o.id) && !o.gone && !o.st && !o.dup){ o.gone=TODAY; gone++; } });
   /* «ثبت» بدون این قلم: اگر در «گزارش مأمور» با همین درخواست هست، رفته نیست */
@@ -419,12 +419,13 @@ async function importBox(file,src){ src=src==='sabt'?'sabt':'mamur';
   for(const x of out.filter(r=>r.reyPurchased)){
     if(src==='mamur')x.reyMissing=!seen.has(x.rid||x.id);
     if(src==='sabt'){
+      for(const row of out)if(row.reyOrigin===x.id)delete row.reyOrigin;
       const matches=out.filter(r=>seen.has(r.id)&&srcOf(r)==='sabt'&&x.code&&x.py&&x.pno&&
         String(x.py)===String(yOf(r))&&String(x.pno)===String(r.no)&&nkey(x.code)===nkey(r.code)&&
         String(x.qty)===String(r.qty)&&String(x.unit)===String(r.unit));
       const unique=matches.length===1&&out.filter(y=>srcOf(y)==='mamur'&&y.pno===x.pno&&y.py===x.py&&nkey(y.code)===nkey(x.code)).length===1;
       x.reyRegistered=unique?matches[0].id:'';
-      if(unique&&!matches[0].st)matches[0].dup=x.id;
+      if(unique&&!matches[0].st){matches[0].reyOrigin=x.id;delete matches[0].dup;delete matches[0].gone}
       x.reyAmbiguous=matches.length>0&&!unique;
     }
     x.reyReview=!!(x.reyAmbiguous||x.reyMissing&&!x.reyRegistered);
@@ -466,7 +467,7 @@ function sendBack(id){ const A=box(), k=A.findIndex(y=>y.id===id); if(k<0) retur
 /* قلم‌هایی که پیش از دو تکه شدن «مأمور تهران» خورده‌اند: یک بار به باکس تهران فرستاده می‌شوند */
 if(AG==='nb' && W.box) try{ const T0=oBox(); box().forEach(x=>{ if(x.st==='teh' && !x.mv && !x.gone && !T0.some(y=>y&&y.id==='tn-'+x.id)) sendTo(x,true); }); }catch(e){}
 const otherSt=x=>{ if(x.st!==SEND) return ''; const y=oBox().find(z=>z&&z.id===PRE+x.id), n=AGN[OA]; return !y?'':(y.st==='me'?n+': خریده شد':y.st==='x'?n+': لازم نیست':'در باکس '+n); };
-const isOpen=x=>!x.st && !x.gone && !x.dup;
+const isOpen=x=>!x.reyOrigin&&!x.st && !x.gone && !x.dup;
 /** شماره درخواست هر قلم: «ش.مبنا پدر» در «گزارش مأمور»، خود شماره در «ثبت» */
 const reqNo=x=>String(x.pno||x.qno||(srcOf(x)==='sabt'?x.no:'')||'');
 const RQP=['#1565C0','#AD1457','#2E7D32','#E65100','#6A1B9A','#00838F','#5D4037','#827717'];
@@ -491,7 +492,7 @@ function counts(){ const A=box(), W0=waterState(), S=svcs();
   const imp=A.filter(x=>x.imp&&isOpen(x)).length, open=A.filter(isOpen).length, nr=S.filter(s=>!s.done&&!s.no).length;
   $('nBox').textContent=imp?fa(imp):''; $('nWater').textContent=W0.cls==='due'?'۱':''; $('nSvc').textContent=nr?fa(nr):''; $('nWeek').textContent='';
   khSub(SEE.box?(A.length?fa(open)+' قلم باز در باکس':'باکس سندپرداز هنوز بارگذاری نشده'):'امروز '+fa(TODAY)); }
-let reyVisible=false;
+let reyVisible=false,reyPage=0,reyQuery='';
 function drawBox(){ reyVisible=!!reyAllowed(); FM=new Map(FAC().filter(r=>r&&r.id).map(r=>[r.id,r])); const ALL=box(), A=ALL.filter(x=>srcOf(x)===bSrc&&!x.dup), q=norm($('bQ').value).split(' ').filter(Boolean), U=unitsGet(); PM=preMap();
   /* دو باکس: گزارش مأمور / ثبت */
   $('bSrc').innerHTML=Object.keys(SRC).map(k=>`<button type="button" data-src="${k}" aria-pressed="${k===bSrc}">${SRC[k]} (${fa(ALL.filter(x=>srcOf(x)===k&&isOpen(x)).length)})</button>`).join('');
@@ -515,10 +516,20 @@ function drawBox(){ reyVisible=!!reyAllowed(); FM=new Map(FAC().filter(r=>r&&r.i
   if(bU) L=L.filter(x=>bU==='-'?!unitOf(x,U):unitOf(x,U)===bU);
   L.sort((a,b)=>(b.imp?1:0)-(a.imp?1:0)||String(a.need||a.date).localeCompare(String(b.need||b.date))||reqNo(a).localeCompare(reqNo(b),'en',{numeric:true}));
   RQC=rqColors(L);
-  $('bList').innerHTML=L.length?L.slice(0,300).map(x=>bxHTML(x,U)).join(''):(!A.length?emptyState('archive','باکس '+sn+' خالی است',W.box?'فایل اکسل باکس '+sn+' را از سندپرداز بگیرید و بالا انتخاب کنید.':'هنوز فایل این باکس بارگذاری نشده است.')
+  const pageKey=JSON.stringify([bSrc,bF,bU,q,reyVisible]);
+  if(pageKey!==reyQuery){reyPage=0;reyQuery=pageKey}
+  const pageSize=reyVisible?20:300;
+  const pages=Math.max(1,Math.ceil(L.length/pageSize));
+  reyPage=Math.min(reyPage,pages-1);
+  const portion=L.slice(reyPage*pageSize,(reyPage+1)*pageSize);
+  const pager=$('reyPages');
+  pager.hidden=!reyVisible||pages<2;
+  pager.innerHTML='<button class="cp" '+(!reyPage?'disabled':'')+' data-step="-1">قبلی</button> '+fa(reyPage+1)+' از '+fa(pages)+' <button class="cp" '+(reyPage+1>=pages?'disabled':'')+' data-step="1">بعدی</button>';
+  pager.onclick=e=>{if(e.target.dataset.step){reyPage+=Number(e.target.dataset.step);drawBox();$('bList').scrollIntoView()}};
+  $('bList').innerHTML=L.length?portion.map(x=>bxHTML(x,U)).join(''):(!A.length?emptyState('archive','باکس '+sn+' خالی است',W.box?'فایل اکسل باکس '+sn+' را از سندپرداز بگیرید و بالا انتخاب کنید.':'هنوز فایل این باکس بارگذاری نشده است.')
     :emptyState('star',bF==='imp'?'قلم ضروری نیست':(bF==='rcv'?'قلمی منتظر رسید انبار نیست':bF==='fac'?'قلمی منتظر فاکتور نیست':'موردی نیست'),bF==='imp'?'در «همه باز» با ستاره، قلم‌های ضروری را جدا کنید.':''));
-  window.__bL=L.slice(0,300).map(x=>x.id);
-  { const allOn=L.length&&L.slice(0,300).every(x=>sel.has(x.id)); $('bSelRow').innerHTML=L.length?`<span>${fa(L.length)} قلم</span><button type="button" id="bAll">${allOn?'لغو انتخاب همه':'انتخاب همه'}</button>`:''; }
+  window.__bL=portion.map(x=>x.id);
+  { const allOn=L.length&&portion.every(x=>sel.has(x.id)); $('bSelRow').innerHTML=L.length?`<span>${fa(L.length)} قلم</span><button type="button" id="bAll">${allOn?'لغو انتخاب همه':'انتخاب همه'}</button>`:''; }
   if($('bUnitsW').open) drawUnits();
   else $('bUnitsN').textContent=unitsMissing()?'('+fa(unitsMissing())+' بدون واحد)':'';
   drawSel(); drawBuy(); counts(); }
@@ -589,7 +600,7 @@ function facTags(x){ const f=facOf(x), r=rsOf(x); let h='';
   return h; }
 function bxHTML(x,U){ const d=daysSince(x.need||x.date), texts=[...new Set([x.why,x.note,x.desc].map(t=>clean(t,200)).filter(Boolean))];
   const pm=PM.get(x.id), preTag=pm?(pm.st==='ok'?`<span class="tag sp">پیش‌فاکتور تایید شد${pm.sup?': از '+esc(pm.sup):''}</span>`:`<span class="tag wa">${pm.st==='wait'?'پیش‌فاکتور: منتظر تایید':'در استعلام پیش‌فاکتور'}</span>`):'';
-  const tS=otherSt(x), stTag=(x.reyPurchased?'<span class="tag wa">'+(x.reyReview?'نیازمند بررسی':x.reyRegistered?'در مرحله ثبت فاکتور':'خرید شد · منتظر فاکتور')+'</span>':'')+(x.rid&&x.qno?'<span class="tag">از ثبت آمد</span>':'')+(x.back&&!x.st&&AGN[x.back.from]?`<span class="tag wa">برگشت از ${esc(AGN[x.back.from])}${x.back.d?' '+fa(x.back.d):''}</span>`:'')+(x.st?`<span class="tag ${x.st===SEND?'wa':(x.st==='x'?'bad':'ok')}">${esc(ST[x.st])}${x.stAt?' '+fa(x.stAt):''}</span>${tS?`<span class="tag">${esc(tS)}</span>`:''}`:(x.gone?`<span class="tag">از باکس رفته ${fa(x.gone)}</span>`:''))+preTag
+  const tS=otherSt(x), stTag=(x.reyOrigin?'<span class="tag">خرید شده · ثبت فاکتور</span>':'')+(x.reyPurchased?'<span class="tag wa">'+(x.reyReview?'نیازمند بررسی':x.reyRegistered?'در مرحله ثبت فاکتور':'خرید شد · منتظر فاکتور')+'</span>':'')+(x.rid&&x.qno?'<span class="tag">از ثبت آمد</span>':'')+(x.back&&!x.st&&AGN[x.back.from]?`<span class="tag wa">برگشت از ${esc(AGN[x.back.from])}${x.back.d?' '+fa(x.back.d):''}</span>`:'')+(x.st?`<span class="tag ${x.st===SEND?'wa':(x.st==='x'?'bad':'ok')}">${esc(ST[x.st])}${x.stAt?' '+fa(x.stAt):''}</span>${tS?`<span class="tag">${esc(tS)}</span>`:''}`:(x.gone?`<span class="tag">از باکس رفته ${fa(x.gone)}</span>`:''))+preTag
     +(x.st==='me'?facTags(x):'');
   const u=unitOf(x,U), U2=U||unitsGet();
   const need=x.need?`<span class="nd${d!=null&&d>0&&isOpen(x)?' old':''}">نیاز ${fa(x.need)}${d!=null&&d>0&&isOpen(x)?' ('+fa(d)+' روز گذشته)':''}</span>`:'';
