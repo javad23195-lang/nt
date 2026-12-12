@@ -91,7 +91,7 @@ rep('<div class="pane on" id="pOut">\n    <div id="sOut"></div>',
       <span class="lb">نوع</span><div class="qsg" id="qTyp" role="group" aria-label="نوع خروج"><button type="button" data-t="msr" aria-pressed="true">مصرف</button><button type="button" data-t="svc" aria-pressed="false">تعویض روغن (سرویس)</button></div>
       <div id="staged"></div><button class="qx" id="addLine" type="button">＋ قلم بعدی</button><button type="button" class="qgo" id="qGo">ثبت و اعلام به نت</button><button type="button" class="qx" id="qCancel" hidden>لغو اصلاح</button>
       <div class="qmsg" id="qMsg" role="status"></div></section>
-    <button type="button" class="qgo" id="whAlertOpt" hidden></button><section class="anf" id="voucher" hidden></section><section class="anf" id="pdCard" aria-labelledby="pdT" hidden><h2 id="pdT">مصارف انبار ۳۰۵ · منتظر سندپرداز <em id="pdN"></em></h2><p class="sub">اقلام با شماره یا کد مشترک را انتخاب کنید. انباردار بعد از همگام‌سازی کد را می‌بیند.</p>
+    <button type="button" class="qgo" id="whAlertOpt" hidden></button><button type="button" class="qx" id="whAlertTest" hidden>آزمون اعلان</button><div id="whAlertStatus" role="status"></div><section class="anf" id="voucher" hidden></section><section class="anf" id="pdCard" aria-labelledby="pdT" hidden><h2 id="pdT">مصارف انبار ۳۰۵ · منتظر سندپرداز <em id="pdN"></em></h2><p class="sub">اقلام با شماره یا کد مشترک را انتخاب کنید. انباردار بعد از همگام‌سازی کد را می‌بیند.</p>
       <div class="pdk" id="pdK"></div><div id="pdList"></div></section>
     <section class="anf" id="mnCard" aria-labelledby="mnT" hidden><h2 id="mnT">ثبت‌های من</h2><p class="sub">وضعیت مصرف‌هایی که ثبت کرده‌اید.</p><div id="mnList"></div></section>
     </div>
@@ -327,9 +327,12 @@ let alertTarget='';
 function updateAlertButton(){
  const button=$('whAlertOpt');if(!button)return;
  const label=parent.whAlerts?.label()||'';
+ $('whAlertTest').hidden=!parent.whAlerts?.enabled();
+ if(!label)$('whAlertStatus').textContent='';
  button.hidden=!label;if(label&&label!==button.textContent)button.textContent=label;
 }
-$('whAlertOpt').onclick=async()=>{await parent.whAlerts?.toggle();updateAlertButton()};
+$('whAlertOpt').onclick=async()=>{$('whAlertStatus').textContent=await parent.whAlerts?.toggle()||'';updateAlertButton()};
+$('whAlertTest').onclick=()=>{$('whAlertStatus').textContent=parent.whAlerts.test()};
 setInterval(updateAlertButton,6000);
 window.whAlertFocus=(stage,ids)=>{
  if(!canW()||(stage==='net')===keeper())return false;

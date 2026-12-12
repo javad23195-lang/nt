@@ -19,7 +19,7 @@ function queue(rows,role,mine,name){
 }
 function context(){
  const sync=window.ntSync;
- if(!sync||sync.pinLocked||!sync.canWriteTab('انبار')||sync.myDevs()||!sync.cfg?.uid)return null;
+ if(!sync||window.ntLocked||sync.pinLocked||!sync.canWriteTab('انبار')||sync.myDevs()||!sync.cfg?.uid)return null;
  const secs=sync.mySecs();if(secs.length&&!secs.includes('anbar')&&!secs.includes('pm'))return null;
  const role=secs.includes('anbar')&&!secs.includes('pm')?'wh':secs.includes('pm')&&!secs.includes('anbar')?'net':window.ntWs?.cur==='wh'?'wh':window.ntWs?.cur==='nt'?'net':null;
  if(!role)return null;
@@ -45,8 +45,8 @@ function openGroup(c,key){
   if(frame?.whAlertFocus?.(g.stage,g.ids))clearInterval(timer);
  },250);
 }
-function notify(c,g,title,body){
- const n=new Notification(title,{body,tag:c.key+g.key});
+function notify(c,g,title,body,previewOnly=false){
+ const n=new Notification(title,{body,tag:previewOnly?'wh-preview':c.key+g.key});
  n.onclick=()=>{n.close();openGroup(c,g.key)};
 }
 function check(){
@@ -63,10 +63,24 @@ function check(){
  if(navigator.locks)navigator.locks.request(c.key,{ifAvailable:true},lock=>{if(lock)run()}).catch(()=>{});
  else run();
 }
+function preview(c,title){
+ const groups=list(c);
+ try{
+  if(groups.length)notify(c,groups[0],title,'برای باز کردن اولین برگه در نوبت کلیک کنید',true);
+  else new Notification(title,{body:'برگه‌ای در نوبت شما نیست.'});
+  return 'درخواست اعلان به مرورگر ارسال شد. اگر نمایان نشد، اعلان مرورگر در ویندوز و حالت «مزاحم نشوید» را بررسی کنید.';
+ }catch(e){return 'مرورگر نتوانست اعلان بسازد. مجوز اعلان سایت را بررسی کنید.'}
+}
 window.whAlerts={
+ enabled(){const c=context();return !!(c&&state(c)&&window.Notification?.permission==='granted')},
+ test(){
+  const c=context();
+  if(!c||!this.enabled())return 'ابتدا اعلان را روی همین سیستم فعال کنید.';
+  return preview(c,'آزمون اعلان انبار');
+ },
  label(){
   const c=context();if(!c)return '';
-  const groups=list(c);return (state(c)&&window.Notification?.permission==='granted'?'اعلان فعال':'فعال‌سازی اعلان')+' · '+groups.length.toLocaleString('fa')+' برگه در نوبت من';
+  const groups=list(c);return (this.enabled()?'اعلان فعال':window.Notification?.permission==='denied'?'اعلان در مرورگر مسدود است':'فعال‌سازی اعلان')+' · '+groups.length.toLocaleString('fa')+' برگه در نوبت من';
  },
  async toggle(){
   const c=context();if(!c)return;
@@ -78,7 +92,7 @@ window.whAlerts={
   if(await Notification.requestPermission()!=='granted'){alert('برای دریافت اعلان، دسترسی اعلان این سایت را در تنظیمات مرورگر فعال کنید.');return}
   if(context()?.key!==c.key)return;
   const groups=list(c);localStorage.setItem(c.key,JSON.stringify({day:day(),seen:stamps(groups)}));
-  new Notification('اعلان انبار فعال شد',{body:groups.length.toLocaleString('fa')+' برگه در نوبت شما'});
+  return preview(c,'اعلان انبار فعال شد');
  }
 };
 setInterval(check,6000);window.addEventListener('storage',check);window.addEventListener('focus',check);
