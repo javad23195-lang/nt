@@ -415,7 +415,7 @@ body.ntnav .topbar .sybar{margin:8px 0 0;border:1px solid;border-radius:12px;pad
 <meta name="theme-color" content="#15212C">
 <link rel="apple-touch-icon" href="lib/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="nt-build" content="986aa71e8dd52781">
+<meta name="nt-build" content="ff63d190b5fc434e">
 <meta name="nt-ver" content="1405.09.21">
 </head>
 <body>
@@ -6038,6 +6038,7 @@ function openGroup(c,key){
  const g=list(c).find(x=>x.key===key);
  if(!g){alert('این برگه دیگر در صف اقدام شما نیست.');return}
  window.focus();
+ if(typeof document!=='undefined')document.getElementById?.('unitPrefs')?.close();
  const i=DOCS.findIndex(d=>d.name==='انبار');window.show(i);
  let tries=0;
  const timer=setInterval(()=>{
@@ -6046,33 +6047,71 @@ function openGroup(c,key){
   if(frame?.whAlertFocus?.(g.stage,g.ids))clearInterval(timer);
  },250);
 }
+const defaults={sound:true,net:true,wh:true,back:true,minutes:1440};
+function prefs(c){
+ try{return {...defaults,...JSON.parse(localStorage.getItem('prefs:'+c.key))}}catch{return {...defaults}}
+}
+function historyFor(c){
+ try{const h=JSON.parse(localStorage.getItem('events:'+c.key));return Array.isArray(h)?h:[]}catch{return []}
+}
 function notify(c,g,title,body,previewOnly=false){
- const n=new Notification(title,{body,tag:previewOnly?'wh-preview':c.key+g.key});
- n.onclick=()=>{n.close();openGroup(c,g.key)};
+ const at=Date.now(),id=at+'-'+Math.random();
+ function record(result){
+  try{
+   const h=historyFor(c),entry=h.find(x=>x.id===id);
+   if(entry)entry.result=result;
+   else h.unshift({at,id,title,result});
+   localStorage.setItem('events:'+c.key,JSON.stringify(h.slice(0,20)));
+  }catch{}
+ }
+ record('درخواست ارسال شد');
+ try{
+  const n=new Notification(title,{body,silent:!prefs(c).sound,tag:previewOnly?'wh-preview':c.key+g.key});
+  n.onshow=()=>record('گزارش نمایش از مرورگر');
+  n.onerror=()=>record('خطای مرورگر');
+  n.onclick=()=>{record('کلیک شد');n.close();if(g)openGroup(c,g.key)};
+ }catch(e){record('خطای ساخت اعلان');if(previewOnly)throw e}
 }
 function check(){
  const c=context();if(!c||window.Notification?.permission!=='granted')return;
  const run=()=>{
   if(context()?.key!==c.key)return;
   const s=state(c);if(!s)return;
-  const groups=list(c),now=stamps(groups),today=day();
-  if(s.day!==today&&groups.length){
-   notify(c,groups[0],'کارهای باز انبار',groups.length.toLocaleString('fa')+' برگه در صف اقدام شما');
-  }else for(const g of groups)if(now[g.key].some(token=>!s.seen[g.key]?.includes(token)))notify(c,g,titles[g.stage],'برای مشاهده برگه کلیک کنید');
-  if(s.day!==today||JSON.stringify(s.seen)!==JSON.stringify(now))localStorage.setItem(c.key,JSON.stringify({day:today,seen:now}));
+  const p=prefs(c),groups=list(c),now=stamps(groups),today=day(),time=Date.now();
+  const active=groups.filter(g=>p[g.stage]);
+  const fresh=active.filter(g=>now[g.key].some(token=>!s.seen[g.key]?.includes(token)));
+  const due=p.minutes===1440?s.day!==today:p.minutes>0&&time-s.last>=p.minutes*60000;
+  if(fresh.length){
+   for(const g of fresh)notify(c,g,titles[g.stage],'برای مشاهده برگه کلیک کنید');
+  }else if(due&&active.length){
+   notify(c,active[0],'کارهای باز انبار',active.length.toLocaleString('fa')+' برگه در صف اقدام شما');
+  }
+  if(!s.last||fresh.length||due||s.day!==today||JSON.stringify(s.seen)!==JSON.stringify(now))
+   localStorage.setItem(c.key,JSON.stringify({day:today,seen:now,last:!s.last||fresh.length||due?time:s.last}));
  };
  if(navigator.locks)navigator.locks.request(c.key,{ifAvailable:true},lock=>{if(lock)run()}).catch(()=>{});
  else run();
 }
+window.addEventListener('ntsyncphase',()=>{if(window.ntSync?.state?.().phase==='ok')check()});
 function preview(c,title){
  const groups=list(c);
  try{
-  if(groups.length)notify(c,groups[0],title,'برای باز کردن اولین برگه در نوبت کلیک کنید',true);
-  else new Notification(title,{body:'برگه‌ای در نوبت شما نیست.'});
+  notify(c,groups[0],title,groups.length?'برای باز کردن اولین برگه در نوبت کلیک کنید':'برگه‌ای در نوبت شما نیست.',true);
   return 'درخواست اعلان به مرورگر ارسال شد. اگر نمایان نشد، اعلان مرورگر در ویندوز و حالت «مزاحم نشوید» را بررسی کنید.';
  }catch(e){return 'مرورگر نتوانست اعلان بسازد. مجوز اعلان سایت را بررسی کنید.'}
 }
 window.whAlerts={
+ settings(role){
+  const c=context();if(!c||c.role!==role)return null;
+  return {prefs:prefs(c),history:historyFor(c),count:list(c).length,active:!!state(c)};
+ },
+ change(role,k,v){
+  const c=context();if(!c||c.role!==role)return;
+  if(k==='minutes'){if(![0,30,60,120,240,1440].includes(v))return}
+  else if(typeof v!=='boolean'||!['sound',...(role==='wh'?['wh','back']:['net'])].includes(k))return;
+  localStorage.setItem('prefs:'+c.key,JSON.stringify({...prefs(c),[k]:v}));
+  const s=state(c);if(s&&k==='minutes')localStorage.setItem(c.key,JSON.stringify({...s,last:Date.now(),day:day()}));
+ },
  enabled(){const c=context();return !!(c&&state(c)&&window.Notification?.permission==='granted')},
  test(){
   const c=context();
@@ -6085,14 +6124,14 @@ window.whAlerts={
  },
  async toggle(){
   const c=context();if(!c)return;
-  if(state(c)&&window.Notification?.permission==='granted'){
+  if(state(c)){
    if(confirm('اعلان انبار روی این سیستم خاموش شود؟'))localStorage.removeItem(c.key);
    return;
   }
   if(!window.Notification){alert('این مرورگر از اعلان ویندوز پشتیبانی نمی‌کند.');return}
   if(await Notification.requestPermission()!=='granted'){alert('برای دریافت اعلان، دسترسی اعلان این سایت را در تنظیمات مرورگر فعال کنید.');return}
   if(context()?.key!==c.key)return;
-  const groups=list(c);localStorage.setItem(c.key,JSON.stringify({day:day(),seen:stamps(groups)}));
+  const groups=list(c);localStorage.setItem(c.key,JSON.stringify({day:day(),last:Date.now(),seen:stamps(groups)}));
   return preview(c,'اعلان انبار فعال شد');
  }
 };
@@ -6117,6 +6156,12 @@ style.textContent=`
 #unitPrefs button:is([aria-pressed=true],[aria-checked=true]){background:#10655f;border-color:#10655f;color:white}
 #unitPrefs .choices{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
 #unitPrefs .choices button{flex:1}
+#upControls label{display:flex;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid #e4ebee;flex-wrap:wrap}
+#upControls input{width:19px;height:19px;accent-color:#10655f}
+#upControls select{margin-inline-start:auto;border-radius:8px;border:1px solid #becbd4;font:inherit;padding:5px}
+#upControls summary{cursor:pointer;color:#10655f;font-weight:bold}
+#upLog{padding-inline-start:24px;font-size:.87em;line-height:2}
+#unitPrefs button:disabled{opacity:.55;cursor:default}
 #unitPrefs [hidden]{display:none!important}
 #unitPrefs [role=status]{color:#814007;font-weight:bold;line-height:1.75}
 html.ntdark #unitPrefs{filter:invert(.93) hue-rotate(180deg)}
@@ -6129,8 +6174,22 @@ panel.innerHTML=`<header><div><h2 id="upTitle"></h2><span id="upName"></span></d
 <b>اندازه متن این واحد</b><div class="choices"><button data-size="100">عادی</button><button data-size="112">بزرگ</button><button data-size="125">خیلی بزرگ</button></div></section>
 <section><b>همگام‌سازی خودکار</b><small>این گزینه برای همه واحدها در این مرورگر مشترک است. خاموش کردن آن دریافت برگه‌ها و اعلان‌ها را به تأخیر می‌اندازد.</small>
 <div class="choices"><button role="switch" aria-label="همگام‌سازی خودکار" id="upAuto"></button><button id="upSync">همگام‌سازی الان</button></div><small id="upLast"></small></section>
-<section id="upNotifications"><b id="upQueue"></b><small>برای دریافت اعلان، سامانه را باز و از قفل خارج نگه دارید.</small>
-<div class="choices"><button id="upAlert"></button><button id="upTest">آزمون اعلان</button></div></section>
+<section id="upNotifications">
+<b>مدیریت اعلان‌ها</b>
+<small id="upDiag"></small><small id="upAccess"></small>
+<div id="upControls">
+<div class="choices"><button id="upAlert"></button><button id="upTest">آزمون اعلان</button></div>
+<b id="upQueue"></b>
+<label><input type="checkbox" data-pref="net"> مصرف جدید منتظر سندپرداز</label>
+<label><input type="checkbox" data-pref="wh"> ثبت کد و آماده شدن حواله</label>
+<label><input type="checkbox" data-pref="back"> برگشت برای اصلاح</label>
+<label><input type="checkbox" data-pref="sound"> صدای اعلان سیستم</label>
+<label>یادآوری کارهای باز <select id="upMinutes">
+<option value="0">خاموش</option><option value="30">هر ۳۰ دقیقه</option><option value="60">هر ساعت</option><option value="120">هر ۲ ساعت</option><option value="240">هر ۴ ساعت</option><option value="1440">روزانه</option></select></label>
+<small>سامانه باید باز و قفل آن باز باشد. پخش صدا به تنظیمات دستگاه بستگی دارد.</small>
+<small id="upRecent"></small>
+<details><summary>تاریخچه ۲۰ درخواست اخیر این مرورگر</summary><ol id="upLog"></ol></details>
+</div></section>
 <p id="upMessage" role="status"></p><button id="upSwitch">تغییر واحد</button>`;
 document.body.appendChild(panel);
 let unit='';
@@ -6164,14 +6223,42 @@ function draw(){
  el('upSync').disabled=!connected||s.state().busy;
  el('upLast').textContent=connected?(el('ntSyBtn')?.querySelector('.l')?.textContent||s.state().note||''):'این سیستم متصل نیست';
  el('upSwitch').hidden=!ntWs.both();
- const label=window.whAlerts?.label()||'';
- el('upNotifications').hidden=!label;
+ const role=wh?'wh':'net',info=whAlerts.settings(role);
+ const permission=window.Notification?.permission;
+ const perm={granted:'مجاز',denied:'مسدود',default:'هنوز تأیید نشده'}[permission]||'پشتیبانی نمی‌شود';
+ el('upDiag').textContent='مجوز مرورگر: '+perm+'، همگام‌سازی خودکار: '+(!connected?'بدون اتصال':auto?'روشن':'خاموش');
+ el('upControls').hidden=!info;
+ el('upAccess').textContent=!info?(!s?.cfg?.uid?'برای تنظیم اعلان، با حساب کاربری این واحد وارد شوید.':'این حساب مجوز اعلان این واحد را ندارد.'):permission==='denied'?'در تنظیمات سایت، مجوز اعلان را روی Allow بگذارید.':'تعداد برگه‌های در نوبت: '+info.count.toLocaleString('fa');
+ if(!info){el('upLog').replaceChildren();el('upRecent').textContent='';return}
  el('upQueue').textContent=wh?'اعلان حواله و برگشت برای اصلاح':'اعلان مصرف منتظر سندپرداز';
- el('upAlert').textContent=label;el('upTest').hidden=!window.whAlerts?.enabled();
+ el('upAlert').textContent=info.active?'خاموش کردن اعلان':'فعال‌سازی اعلان';
+ el('upAlert').disabled=!info.active&&(!permission||permission==='denied');
+ el('upTest').disabled=!whAlerts.enabled();
+ panel.querySelectorAll('[data-pref]').forEach(x=>{
+  const k=x.dataset.pref;
+  x.parentElement.hidden=k!=='sound'&&(wh?k==='net':k!=='net');
+  x.checked=info.prefs[k];
+ });
+ el('upMinutes').value=String(info.prefs.minutes);
+ const rows=info.history.map(x=>new Date(x.at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})+'، '+x.title+'، '+x.result);
+ el('upRecent').textContent=rows.length?'آخرین درخواست: '+rows[0]:'هنوز در این مرورگر درخواستی ثبت نشده است.';
+ el('upLog').replaceChildren(...rows.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));
+
 }
+panel.onchange=e=>{
+ if(!allowed()||unit!==ntWs.cur||!panel.open)return;
+ const x=e.target;
+ try{
+  if(x.id==='upMinutes')whAlerts.change(unit==='wh'?'wh':'net','minutes',Number(x.value));
+  else if(x.dataset.pref)whAlerts.change(unit==='wh'?'wh':'net',x.dataset.pref,x.checked);
+ }catch{el('upMessage').textContent='ذخیره تنظیمات ممکن نشد.'}
+ draw();
+};
+let refresh;
+panel.addEventListener('close',()=>clearInterval(refresh));
 trigger.onclick=()=>{
  if(!allowed())return;
- unit=ntWs.cur;el('upMessage').textContent='';panel.showModal();panel.scrollTop=0;draw();
+ unit=ntWs.cur;el('upMessage').textContent='';panel.showModal();panel.scrollTop=0;draw();clearInterval(refresh);refresh=setInterval(draw,3000);
 };
 panel.onclick=async e=>{
  const b=e.target.closest('button');if(!b)return;
