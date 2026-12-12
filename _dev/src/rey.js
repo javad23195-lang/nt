@@ -31,6 +31,25 @@ function reyShow(id){$('rey').start(id)}
    const value=JSON.stringify({salt:[...salt],iv:[...iv],data:[...new Uint8Array(bytes)]});
    localStorage.setItem(store,value);raw=value;rows=next;
   }
+  function canonical(items,x){
+   if(!x)return null;
+   
+   if(x.dup)return items.get(x.dup)||x;
+   if(srcOf(x)==='sabt'&&x.code&&!x.gone){
+    const peers=[...items.values()].filter(y=>y.gone&&srcOf(y)==='mamur'&&y.py&&y.pno&&
+     String(y.py)===String(yOf(x))&&String(y.pno)===String(x.no)&&nkey(y.code)===nkey(x.code)&&
+     String(y.qty)===String(x.qty)&&y.unit===x.unit);
+    if(peers.length===1&&successor(items,peers[0])?.id===x.id)return peers[0];
+   }
+   return x;
+  }
+  function successor(items,x){
+   if(!x?.gone||!x.py||!x.pno||!x.code||srcOf(x)!=='mamur')return null;
+   const all=[...items.values()];
+   const same=y=>nkey(y.code)===nkey(x.code)&&String(y.qty)===String(x.qty)&&y.unit===x.unit;
+   const matches=all.filter(y=>!y.gone&&!y.dup&&srcOf(y)==='sabt'&&String(y.no)===String(x.pno)&&String(yOf(y))===String(x.py)&&same(y));
+   return matches.length===1&&all.filter(y=>y.pno===x.pno&&y.py===x.py&&same(y)).length===1?matches[0]:null;
+  }
   let tab='today',page=0,search='',filter='all';
   function draw(edit=-1){
    if(!valid())return lock();
@@ -38,7 +57,7 @@ function reyShow(id){$('rey').start(id)}
    function linked(r){
     if(r.source!==BK)return null;
     const x=items.get(r.ref);
-    return x?.dup?items.get(x.dup):x;
+    const original=canonical(items,x);return successor(items,original)||original;
    }
    function title(r){
     const x=linked(r);
@@ -124,7 +143,7 @@ function reyShow(id){$('rey').start(id)}
     if(!data.ref&&!name)return msg.textContent='عنوان کار را وارد کنید.';
     const next=rows.slice(),stage=+f.stage.value;
     next[edit<0?rows.length:edit]={...data,name,date,stage,high:f.high.checked,supplier:f.supplier?.value.trim(),log:[...(data.log||[]),todayJ()+' · '+stages[stage]+' · '+f.note.value.trim()]};
-    await save(next);if(valid()){search='';page=0;draw()}
+    await save(next);if(valid()){search='';page=0;tab="today";draw()}
    });
   }
   async function run(e,action){
@@ -142,7 +161,10 @@ function reyShow(id){$('rey').start(id)}
    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
    if(old)rows=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(old.iv),additionalData:codec.encode(store)},key,new Uint8Array(old.data))));
    if(!valid())return;
-   let i=id?rows.findIndex(r=>r.ref===id&&r.source===BK):-1;
+   const sourceItems=new Map(box().map(x=>[x.id,x]));
+   const selected=canonical(sourceItems,sourceItems.get(id));
+   let i=id?rows.findIndex(r=>r.source===BK&&(r.ref===id||selected&&canonical(sourceItems,sourceItems.get(r.ref))?.id===selected.id)):-1;
+   if(id&&selected)id=selected.id;
    if(id&&i<0&&box().some(x=>x.id===id)){
     i=rows.length;await save([...rows,{source:BK,snapshot:box().find(x=>x.id===id)?.name,ref:id,date:todayJ(),stage:0,log:[]}]);
    }else if(!old)await save([]);
