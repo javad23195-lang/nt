@@ -1,0 +1,21 @@
+name: Buyer desk preview
+on:
+  push:
+    branches: [maintenance/reyhani-desk]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install Pillow
+      - run: sh _dev/build.sh
+      - run: npm install --prefix /tmp/rey playwright@1.51.1
+      - run: CHROMIUM=$(which google-chrome) NODE_PATH=/tmp/rey/node_modules node _dev/test/rey.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desk-preview
+          path: rey-*.png
