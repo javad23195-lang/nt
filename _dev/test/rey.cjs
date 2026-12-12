@@ -19,7 +19,8 @@ const doc=JSON.parse(html.slice(start,html.indexOf('];\nconst $',start)+1)).find
  const p=await br.newPage();p.setDefaultTimeout(4000);p.on('pageerror',console.error);
  await p.route('**/*',r=>r.fulfill({contentType:'text/html',body:Buffer.from(doc.b64,'base64')}));
  await p.addInitScript(()=>{
- window.ntSync={canSee:()=>true,canWriteTab:()=>true,reyOwner:()=>window.owner||''};
+ window.ntSync={canSee:()=>true,canWriteTab:()=>!localStorage.demoRegion,reyOwner:()=>window.owner||''};
+ window.ntAg={cur:()=>localStorage.demoRegion||'nb'};
  localStorage.nt_kbox_v1=JSON.stringify([{name:'قطعه نمونه',id:'sp-1405-90-1-42',code:'42',pno:'12',py:'1405',unit:'عدد',qty:'3',imp:1}]);
  });
  await p.goto('https://localhost/');
@@ -36,6 +37,9 @@ const doc=JSON.parse(html.slice(start,html.indexOf('];\nconst $',start)+1)).find
  await p.waitForSelector('#rey [name=task]');await p.fill('#rey [name=task]','پیگیری نمونه');await p.click('#rey form button');
  await p.waitForSelector('#rey article:nth-of-type(2)');
  await p.screenshot({path:'rey-today.png'});
+ await p.click('#reyClose');
+ await p.screenshot({path:'rey-box.png'});
+ await p.click('#reyOpen');await enter();
  await p.click('[data-tab=goods]');
  p.on('dialog',d=>d.accept());
  await p.click('[data-buy]');
@@ -73,17 +77,14 @@ const doc=JSON.parse(html.slice(start,html.indexOf('];\nconst $',start)+1)).find
  assert.equal(await p.isVisible('#rey'),false);assert.equal(await p.locator('[data-rey]').count(),0);
  await p.setViewportSize({width:1280,height:840});
  for(const region of ['nb','th']){
-  await p.addInitScript(region=>{
-   window.ntSync={canSee:()=>true,canWriteTab:()=>false,reyOwner:()=>region};
-   window.ntAg={cur:()=>localStorage.demoRegion};
-   const records=['mamur','sabt'].map(src=>({src,id:region+src,name:'قطعه آزمایشی '+region,qty:'1',imp:1}));
-   localStorage.nt_kbox_v1=localStorage.nt_kbox_th_v1=JSON.stringify(records);
-  },region);
   await p.evaluate(r=>{localStorage.demoRegion=r},region);await p.reload();
   await p.evaluate(region=>{window.owner=region;window.ntSync.canWriteTab=()=>false;const records=['mamur','sabt'].map(src=>({src,id:region+src,name:'قطعه آزمایشی '+region,qty:'1',imp:1}));localStorage.nt_kbox_v1=localStorage.nt_kbox_th_v1=JSON.stringify(records);dispatchEvent(new Event('ntsyncphase'))},region);
   for(const src of ['mamur','sabt']){
    await p.click('#bSrc [data-src="'+src+'"]');
    await p.waitForSelector('[data-rey]');
+   assert.equal(await p.evaluate(()=>AG),region);
+   assert.equal(await p.evaluate(()=>W.box),false);
+   assert.equal(await p.locator('[data-rey]').count(),1);
    await p.click('[data-rey]');await enter();
    assert.equal(await p.locator('[data-buy]').count(),0);
    await p.click('#reyClose');
