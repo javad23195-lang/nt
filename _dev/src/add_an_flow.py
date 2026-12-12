@@ -328,7 +328,8 @@ function updateAlertButton(){
  const button=$('whAlertOpt');if(!button)return;
  const label=parent.whAlerts?.label()||'';
  $('whAlertTest').hidden=!parent.whAlerts?.enabled();
- if(!label)$('whAlertStatus').textContent='';
+ const status=parent.whAlerts?.status()||'';
+ if($('whAlertStatus').textContent!==status)$('whAlertStatus').textContent=status;
  button.hidden=!label;if(label&&label!==button.textContent)button.textContent=label;
 }
 $('whAlertOpt').onclick=async()=>{$('whAlertStatus').textContent=await parent.whAlerts?.toggle()||'';updateAlertButton()};

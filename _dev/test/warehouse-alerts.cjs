@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const src=fs.readFileSync(process.argv[2]||require('path').join(__dirname,'../src/warehouse_alerts.js'),'utf8');
-const data=new Map(),calls=[],rows=[],ctx={};let role='pm',tick;
+const data=new Map(),calls=[],rows=[],ctx={},events={};let role='pm',tick;
 class Notice{static permission='granted';static async requestPermission(){return 'granted'}close(){}constructor(t,o){calls.push([t,o,this])}}
-Object.assign(ctx,{window:ctx,Notification:Notice,navigator:{},setInterval:f=>tick=f,addEventListener(){},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},ntSync:{cfg:{uid:'demo',d:'test'},myDevs:()=>null,canWriteTab:()=>true,mySecs:()=>[role],myName:()=>'tester'},ntDept:{mine:d=>d==='A'}});
+Object.assign(ctx,{window:ctx,Notification:Notice,navigator:{},setInterval:f=>tick=f,addEventListener(k,f){events[k]=f},localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},ntSync:{cfg:{uid:'demo',d:'test'},myDevs:()=>null,canWriteTab:()=>true,mySecs:()=>[role],myName:()=>'tester'},ntDept:{mine:d=>d==='A'}});
 vm.runInNewContext(src,ctx);const save=()=>data.set('nt_anbar_out_v1',JSON.stringify({rows}));
 (async()=>{await ctx.whAlerts.toggle();calls.length=0;
 rows.push(...['x','y'].map(id=>({id,batch:'one',dev:'A',by:'tester'})),{id:'z',dev:'B'});save();tick();tick();assert.equal(calls.length,1);
@@ -26,6 +26,18 @@ calls[3][2].onclick();tick();tick=poll;
 assert.equal(focused,'back-x');
 tick();assert.equal(calls.length,5); // queued while locked, still delivered after preview
 tick();assert.equal(calls.length,5);
+rows.length=0;
+for(let i=1;i<=3;i++)rows.push({id:'s'+i,batch:'s'+i,dev:'A',doc:String(i)});
+save();tick();calls.length=0;
+assert.match(ctx.whAlerts.label(),/۳ برگه/);
+rows.push({id:'new',batch:'new',dev:'A'});save();tick();assert.equal(calls.length,0);
+ctx.ntSync.state=()=>({phase:'ok'});
+const old=JSON.parse(data.get(prefs));old.day='yesterday';data.set(prefs,JSON.stringify(old));
+rows[3].doc='444';save();events.ntsyncphase();tick();
+assert.equal(calls.length,1);assert.equal(calls[0][0],'آماده صدور حواله');
+calls[0][2].onclick();tick();tick=poll;assert.equal(focused,'wh-new');
+assert.match(ctx.whAlerts.status(),/هنوز/);calls[0][2].onerror();assert.match(ctx.whAlerts.status(),/خطا/);
+ctx.whAlerts.test();calls[1][2].onshow();assert.match(ctx.whAlerts.status(),/نمایش را گزارش/);
 Notice.permission='denied';assert.match(ctx.whAlerts.label(),/مسدود/);
 assert.equal(ctx.whAlerts.enabled(),false);
 console.log('PASS grouping, duplicate suppression, role, partial processing, returns, daily reminder and lock')})().catch(e=>{console.error(e);process.exitCode=1});

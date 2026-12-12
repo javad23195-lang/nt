@@ -45,9 +45,19 @@ function openGroup(c,key){
   if(frame?.whAlertFocus?.(g.stage,g.ids))clearInterval(timer);
  },250);
 }
+const reports=new Map();
+function report(c,title,message){
+ reports.set(c.key,new Date().toLocaleTimeString('fa-IR')+' · '+title+' · '+message);
+}
 function notify(c,g,title,body,previewOnly=false){
- const n=new Notification(title,{body,tag:previewOnly?'wh-preview':c.key+g.key});
- n.onclick=()=>{n.close();openGroup(c,g.key)};
+ const failed='مرورگر خطای اعلان داد. مجوز سایت و تنظیمات اعلان سیستم را بررسی کنید.';
+ let n;
+ try{n=new Notification(title,{body,tag:previewOnly?'wh-preview':c.key+g.key})}
+ catch(e){report(c,title,failed);throw e}
+ report(c,title,'درخواست ارسال شد. هنوز پاسخی از مرورگر نرسیده است.');
+ n.onshow=()=>report(c,title,'مرورگر نمایش را گزارش کرد. اگر اعلان را ندیدید، بنرهای مرورگر و حالت مزاحم نشوید را در ویندوز بررسی کنید.');
+ n.onerror=()=>report(c,title,failed);
+ if(g)n.onclick=()=>{n.close();openGroup(c,g.key)};
 }
 function check(){
  const c=context();if(!c||window.Notification?.permission!=='granted')return;
@@ -55,9 +65,12 @@ function check(){
   if(context()?.key!==c.key)return;
   const s=state(c);if(!s)return;
   const groups=list(c),now=stamps(groups),today=day();
-  if(s.day!==today&&groups.length){
+  const fresh=groups.filter(g=>now[g.key].some(token=>!s.seen[g.key]?.includes(token)));
+  if(fresh.length){
+   for(const g of fresh)notify(c,g,titles[g.stage],'برای مشاهده برگه کلیک کنید');
+  }else if(s.day!==today&&groups.length){
    notify(c,groups[0],'کارهای باز انبار',groups.length.toLocaleString('fa')+' برگه در صف اقدام شما');
-  }else for(const g of groups)if(now[g.key].some(token=>!s.seen[g.key]?.includes(token)))notify(c,g,titles[g.stage],'برای مشاهده برگه کلیک کنید');
+  }
   if(s.day!==today||JSON.stringify(s.seen)!==JSON.stringify(now))localStorage.setItem(c.key,JSON.stringify({day:today,seen:now}));
  };
  if(navigator.locks)navigator.locks.request(c.key,{ifAvailable:true},lock=>{if(lock)run()}).catch(()=>{});
@@ -66,12 +79,15 @@ function check(){
 function preview(c,title){
  const groups=list(c);
  try{
-  if(groups.length)notify(c,groups[0],title,'برای باز کردن اولین برگه در نوبت کلیک کنید',true);
-  else new Notification(title,{body:'برگه‌ای در نوبت شما نیست.'});
-  return 'درخواست اعلان به مرورگر ارسال شد. اگر نمایان نشد، اعلان مرورگر در ویندوز و حالت «مزاحم نشوید» را بررسی کنید.';
+  notify(c,groups[0],title,groups.length?'برای باز کردن اولین برگه در نوبت کلیک کنید':'برگه‌ای در نوبت شما نیست.',true);
+  return reports.get(c.key);
  }catch(e){return 'مرورگر نتوانست اعلان بسازد. مجوز اعلان سایت را بررسی کنید.'}
 }
+window.addEventListener('ntsyncphase',()=>{
+ if(window.ntSync?.state?.().phase==='ok')check();
+});
 window.whAlerts={
+ status(){const c=context();return c&&this.enabled()?reports.get(c.key)||'':''},
  enabled(){const c=context();return !!(c&&state(c)&&window.Notification?.permission==='granted')},
  test(){
   const c=context();
@@ -85,7 +101,7 @@ window.whAlerts={
  async toggle(){
   const c=context();if(!c)return;
   if(state(c)&&window.Notification?.permission==='granted'){
-   if(confirm('اعلان انبار روی این سیستم خاموش شود؟'))localStorage.removeItem(c.key);
+   if(confirm('اعلان انبار روی این سیستم خاموش شود؟')){localStorage.removeItem(c.key);reports.delete(c.key)};
    return;
   }
   if(!window.Notification){alert('این مرورگر از اعلان ویندوز پشتیبانی نمی‌کند.');return}
