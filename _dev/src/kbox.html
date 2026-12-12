@@ -213,6 +213,22 @@ body.tbl .bhd:has(+#bList:not(:has(.bx))){display:none}
 #rey summary{cursor:pointer;font-weight:800;padding:8px}
 #reyMsg{color:#973b22;position:sticky;bottom:0;background:#fff}
 #reyOpen[hidden]{display:none}
+#rey{width:min(1020px,96vw);max-width:96vw;max-height:92dvh;background:#f4f7f8;text-align:right}
+#rey nav,.reyTools{display:flex;gap:8px;flex-wrap:wrap}
+#rey nav button,#reyList button,#bList [data-rey]{font:inherit;font-weight:700;cursor:pointer;background:white;border:1px solid #9dbcb9;color:#075e56;border-radius:10px;padding:8px 12px;min-height:40px}
+#rey nav button[aria-pressed=true],#reyList [data-buy]{background:#08665d;color:white}
+#bList [data-rey]{display:block;margin:6px 0;white-space:normal;font-size:.88rem}
+#reyOpen:not([hidden]){display:block;margin:8px 0}
+#rey .reyGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:12px}
+#rey .reyGrid:has(form){grid-template-columns:minmax(250px, .7fr) minmax(0,1.3fr)}
+#rey form{align-self:start;margin:0}
+#rey .reyTools>*{flex:1;min-width:120px}
+#rey article{overflow-wrap:anywhere;border:1px solid #dae4e6;gap:6px}
+#rey article button{margin:4px}
+#rey .reyForm label{font-size:.92rem;font-weight:600}
+#rey .reyForm textarea{min-height:68px}
+#reyMsg:empty{display:none}
+@media(max-width:680px){#rey .reyGrid:has(form){grid-template-columns:minmax(0,1fr)}#rey{padding:10px}#rey nav button{padding:6px;font-size:.86rem}}
 #rey .late{color:#ad420b}
 #rey .stats{display:flex;flex-wrap:wrap;gap:12px;background:#124c52;color:white;padding:14px;border-radius:14px}
 </style>
@@ -220,8 +236,8 @@ body.tbl .bhd:has(+#bList:not(:has(.bx))){display:none}
 <body>
 <div class="wrap">
 <header><div class="tt"><h1>لیست خرید</h1><p class="sub" id="hSub"></p></div></header>
-<button hidden class="btn p w" id="reyOpen">باکس ریحانی</button>
-<dialog id="rey"><button class="cp" id="reyClose">بستن و قفل</button><h2>باکس ریحانی</h2><div id="reyBody"></div><p role="status" id="reyMsg"></p></dialog>
+<button hidden class="btn p" id="reyOpen">امروز من · باکس ریحانی</button>
+<dialog id="rey"><button class="cp" id="reyClose">بستن و قفل</button><h2>میز کار ریحانی</h2><div id="reyBody"></div><p role="status" id="reyMsg"></p></dialog>
 <div class="seg" id="seg" role="group" aria-label="بخش">
   <button type="button" data-p="box" aria-pressed="true">باکس سندپرداز<span class="n" id="nBox"></span></button>
   <button type="button" data-p="week" aria-pressed="false">هفتگی<span class="n" id="nWeek"></span></button>
@@ -399,7 +415,21 @@ async function importBox(file,src){ src=src==='sabt'?'sabt':'mamur';
   let gone=0; map.forEach(o=>{ if(srcOf(o)===src && !o.mv && !seen.has(o.rid||o.id) && !o.gone && !o.st && !o.dup){ o.gone=TODAY; gone++; } });
   /* «ثبت» بدون این قلم: اگر در «گزارش مأمور» با همین درخواست هست، رفته نیست */
   if(src==='sabt') map.forEach(o=>{ if(o.gone===TODAY && srcOf(o)==='sabt'){ const m=[...map.values()].find(y=>srcOf(y)==='mamur' && regSame(o,y)); if(m){ regDup(map,m,m,o); gone--; } } });
-  const out=[...map.values()]; if(!put(BK,out)) throw new Error('save');
+  const out=[...map.values()];
+  for(const x of out.filter(r=>r.reyPurchased)){
+    if(src==='mamur')x.reyMissing=!seen.has(x.rid||x.id);
+    if(src==='sabt'){
+      const matches=out.filter(r=>seen.has(r.id)&&srcOf(r)==='sabt'&&x.code&&x.py&&x.pno&&
+        String(x.py)===String(yOf(r))&&String(x.pno)===String(r.no)&&nkey(x.code)===nkey(r.code)&&
+        String(x.qty)===String(r.qty)&&String(x.unit)===String(r.unit));
+      const unique=matches.length===1&&out.filter(y=>srcOf(y)==='mamur'&&y.pno===x.pno&&y.py===x.py&&nkey(y.code)===nkey(x.code)).length===1;
+      x.reyRegistered=unique?matches[0].id:'';
+      if(unique&&!matches[0].st)matches[0].dup=x.id;
+      x.reyAmbiguous=matches.length>0&&!unique;
+    }
+    x.reyReview=!!(x.reyAmbiguous||x.reyMissing&&!x.reyRegistered);
+  }
+  if(!put(BK,out)) throw new Error('save');
   return {n:seen.size,nw,gone,back,moved}; }
 /* پیوند «ثبت» ← «گزارش مأمور»: شماره درخواست (ش.مبنا پدر) + کد کالا (+ سال) */
 const yOf=x=>x.y||String(x.id||'').split('-')[1]||'';
@@ -559,14 +589,14 @@ function facTags(x){ const f=facOf(x), r=rsOf(x); let h='';
   return h; }
 function bxHTML(x,U){ const d=daysSince(x.need||x.date), texts=[...new Set([x.why,x.note,x.desc].map(t=>clean(t,200)).filter(Boolean))];
   const pm=PM.get(x.id), preTag=pm?(pm.st==='ok'?`<span class="tag sp">پیش‌فاکتور تایید شد${pm.sup?': از '+esc(pm.sup):''}</span>`:`<span class="tag wa">${pm.st==='wait'?'پیش‌فاکتور: منتظر تایید':'در استعلام پیش‌فاکتور'}</span>`):'';
-  const tS=otherSt(x), stTag=(x.rid&&x.qno?'<span class="tag">از ثبت آمد</span>':'')+(x.back&&!x.st&&AGN[x.back.from]?`<span class="tag wa">برگشت از ${esc(AGN[x.back.from])}${x.back.d?' '+fa(x.back.d):''}</span>`:'')+(x.st?`<span class="tag ${x.st===SEND?'wa':(x.st==='x'?'bad':'ok')}">${esc(ST[x.st])}${x.stAt?' '+fa(x.stAt):''}</span>${tS?`<span class="tag">${esc(tS)}</span>`:''}`:(x.gone?`<span class="tag">از باکس رفته ${fa(x.gone)}</span>`:''))+preTag
+  const tS=otherSt(x), stTag=(x.reyPurchased?'<span class="tag wa">'+(x.reyReview?'نیازمند بررسی':x.reyRegistered?'در مرحله ثبت فاکتور':'خرید شد · منتظر فاکتور')+'</span>':'')+(x.rid&&x.qno?'<span class="tag">از ثبت آمد</span>':'')+(x.back&&!x.st&&AGN[x.back.from]?`<span class="tag wa">برگشت از ${esc(AGN[x.back.from])}${x.back.d?' '+fa(x.back.d):''}</span>`:'')+(x.st?`<span class="tag ${x.st===SEND?'wa':(x.st==='x'?'bad':'ok')}">${esc(ST[x.st])}${x.stAt?' '+fa(x.stAt):''}</span>${tS?`<span class="tag">${esc(tS)}</span>`:''}`:(x.gone?`<span class="tag">از باکس رفته ${fa(x.gone)}</span>`:''))+preTag
     +(x.st==='me'?facTags(x):'');
   const u=unitOf(x,U), U2=U||unitsGet();
   const need=x.need?`<span class="nd${d!=null&&d>0&&isOpen(x)?' old':''}">نیاز ${fa(x.need)}${d!=null&&d>0&&isOpen(x)?' ('+fa(d)+' روز گذشته)':''}</span>`:'';
   const on=sel.has(x.id), rk=reqNo(x), rc=RQC.get(rk);
   return `<div class="bx${rc?' rq':''}${x.st&&x.st!==SEND&&!waitRcv(x)&&!waitFac(x)?' dn':''}${on?' sel':''}" data-id="${esc(x.id)}"${rc?` style="--rq:${rc}"`:''}>
     <div class="r1">${W.box?`<button type="button" class="st" data-imp aria-pressed="${!!x.imp}" aria-label="ضروری">${ico('star')}</button>`:(x.imp?`<span class="st" aria-label="ضروری" style="background:var(--am);border-color:var(--am);color:var(--nv)">${ico('star')}</span>`:'')}
-      <div class="tx"><span class="bn">${esc(x.name)}</span><span class="mt">${[x.code?'کد '+esc(fa(x.code)):'',x.req?esc(x.req):''].filter(Boolean).join('، ')}</span>${rk?`<span class="rqc${rc?' c':''}"${rc?` style="--rq:${rc}"`:''}>درخواست ${esc(fa(rk))}</span>`:''}${x.mv&&AGN[x.mv]?`<span class="fr${x.mv==='th'?' th':''}">${ico('truck')}از ${esc(AGN[x.mv])}${x.add?' '+esc(fa(x.add)):''}${x.by?'، '+esc(x.by):''}</span>`:''}${u||W.box?`<button type="button" class="un${u?'':' no'}" data-un ${W.box?'':'disabled'} aria-expanded="${uOpen===x.id}" title="${W.box?'تغییر واحد این درخواست':''}">${u?'واحد '+esc(u):'+ واحد'}</button>`:''}${need}${reyVisible?'<button type="button" class="cp" data-rey>افزودن به باکس ریحانی</button>':''}</div>
+      <div class="tx"><span class="bn">${esc(x.name)}</span><span class="mt">${[x.code?'کد '+esc(fa(x.code)):'',x.req?esc(x.req):''].filter(Boolean).join('، ')}</span>${rk?`<span class="rqc${rc?' c':''}"${rc?` style="--rq:${rc}"`:''}>درخواست ${esc(fa(rk))}</span>`:''}${x.mv&&AGN[x.mv]?`<span class="fr${x.mv==='th'?' th':''}">${ico('truck')}از ${esc(AGN[x.mv])}${x.add?' '+esc(fa(x.add)):''}${x.by?'، '+esc(x.by):''}</span>`:''}${u||W.box?`<button type="button" class="un${u?'':' no'}" data-un ${W.box?'':'disabled'} aria-expanded="${uOpen===x.id}" title="${W.box?'تغییر واحد این درخواست':''}">${u?'واحد '+esc(u):'+ واحد'}</button>`:''}${need}${reyVisible?'<button type="button" class="cp" data-rey>＋ افزودن به باکس من</button>':''}</div>
       <div class="q">${esc(fa(x.qty||''))}<small>${esc(x.unit||'')}</small></div><button type="button" class="shr" data-shr aria-label="اشتراک یا کپی همین قلم برای تامین‌کننده">${SHR}</button></div>
     ${uOpen===x.id&&W.box?`<div class="uch"><span>واحد همه اقلام درخواست ${esc(fa(x.no||''))}:</span>${unitChoices(U2).map(c=>`<button type="button" class="cp" data-setu="${esc(c)}" aria-pressed="${c===u}">${esc(c)}</button>`).join('')}${U2[docKey(x)]?'<button type="button" class="cp" data-setu="">خودکار</button>':''}</div>`:''}
     ${texts.length?`<div class="why">${texts.map(esc).join(' — ')}</div>`:''}${stTag?`<div class="tg">${stTag}</div>`:''}${phHTML(x)}${thrHTML(x)}
