@@ -5,7 +5,7 @@ function reyShow(id){$('rey').start(id)}
  const stages=['پیگیری','استعلام','سفارش','انتظار ارسال','انجام شد'];
  let owner=reyAllowed(),generation=0;
  function lock(){
-  generation++;modal.close();body.replaceChildren();msg.textContent='';
+  generation++;body.onclick=null;modal.close();body.replaceChildren();msg.textContent='';
  }
  function refresh(){
   const next=reyAllowed();
@@ -21,7 +21,7 @@ function reyShow(id){$('rey').start(id)}
   const token=++generation,store='rey-private:'+owner,codec=new TextEncoder();
   const valid=()=>token===generation&&owner&&reyAllowed()===owner;
   let raw=localStorage.getItem(store),key,salt,rows=[],busy=false;
-  modal.showModal();msg.textContent='';
+  body.onclick=null;modal.showModal();msg.textContent='';
   body.innerHTML='<form><b>'+(raw?'رمز شخصی باکس':'تعیین رمز شخصی باکس')+'</b><small>فقط در همین مرورگر ذخیره می‌شود. با پاک شدن داده‌های سایت یا فراموشی رمز، بازیابی ممکن نیست.</small><input type="password" class="in" minlength="10" required placeholder="حداقل ۱۰ نویسه">'+(raw?'':'<input type="password" class="in" required placeholder="تکرار رمز">')+'<button class="btn p">ورود</button></form>';
   async function save(next){
    const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -31,40 +31,100 @@ function reyShow(id){$('rey').start(id)}
    const value=JSON.stringify({salt:[...salt],iv:[...iv],data:[...new Uint8Array(bytes)]});
    localStorage.setItem(store,value);raw=value;rows=next;
   }
+  let tab='today',page=0,search='',filter='all';
   function draw(edit=-1){
    if(!valid())return lock();
    const today=todayJ(),items=new Map(box().map(x=>[x.id,x]));
-   const title=r=>r.ref?(r.source===BK?items.get(r.ref):null):null;
-   const label=r=>{
-    const x=title(r);
-    return x?[x.name,fa(x.qty||''),x.unit,x.dev||x.req,x.no?'درخواست '+fa(x.no):''].filter(Boolean).join(' · '):r.ref?'قلم در باکس جاری موجود نیست':r.name;
-   };
-   const active=r=>r.stage!==4,late=r=>active(r)&&r.date<today;
-   const data=rows[edit]||{date:today,stage:0};
-   const entries=rows.map((r,i)=>({r,i})).sort((a,b)=>a.r.date.localeCompare(b.r.date)||Number(b.r.high)-Number(a.r.high));
-   function section(name,filter){
-    const list=entries.filter(({r})=>filter(r));
-    return '<h3>'+name+' · '+fa(list.length)+'</h3>'+list.map(({r,i})=>
-     '<article><b>'+esc(label(r))+'</b><span class="'+(late(r)?'late':'')+'">'+(late(r)?'عقب‌افتاده · ':'')+(r.high?'فوری · ':'')+fa(r.date)+' · '+stages[r.stage]+'</span>'+esc(r.supplier||'')+
-     (r.log.length?'<details><summary>سوابق پیگیری</summary>'+r.log.slice().reverse().map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
-     '<button class="cp" data-edit="'+i+'">ویرایش و پیگیری</button></article>').join('');
+   function linked(r){
+    if(r.source!==BK)return null;
+    const x=items.get(r.ref);
+    return x?.dup?items.get(x.dup):x;
    }
-   body.innerHTML='<div class="stats">امروز '+fa(today)+' · موعد امروز '+fa(rows.filter(r=>active(r)&&r.date===today).length)+' · عقب‌افتاده '+fa(rows.filter(late).length)+'</div>'+
-    '<form><b>'+ (edit<0?'برنامه جدید':esc(label(data)))+'</b>'+
-    (data.ref?'<input class="in" name="supplier" placeholder="تأمین‌کننده" maxlength="100" value="'+esc(data.supplier)+'">':'<input required class="in" name="task" maxlength="160" placeholder="عنوان کار" value="'+esc(data.name)+'">')+
-    '<label>تاریخ پیگیری (شمسی)<input name="due" required class="in" dir="ltr" value="'+data.date+'"></label><label><input type="checkbox" name="high" '+(data.high?'checked':'')+'> اولویت بالا</label>'+
-    '<select name="stage" class="in">'+stages.map((s,i)=>'<option value="'+i+'" '+(data.stage===i?'selected':'')+'>'+s+'</option>').join('')+'</select>'+
-    '<textarea class="in" name="note" maxlength="500" placeholder="نتیجه پیگیری"></textarea><button class="btn p">ذخیره</button>'+(edit>=0?'<button type="button" class="cp" data-edit="-1">انصراف</button>':'')+'</form>'+
-    section('برنامه من',r=>active(r)&&!r.ref)+section('اقلام خرید',r=>active(r)&&r.ref)+section('انجام‌شده',r=>!active(r));
-   modal.scrollTop=0;
-   body.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{if(!busy)draw(+b.dataset.edit)});
-   body.querySelector('form').onsubmit=e=>run(e,async f=>{
+   function title(r){
+    const x=linked(r);
+    return r.ref?x?.name||r.snapshot||'قلم در باکس جاری موجود نیست':r.name;
+   }
+   const data=rows[edit]||{date:today,stage:0};
+   const active=r=>r.stage!==4;
+   const todayCount=rows.filter(r=>active(r)&&r.date<=today).length;
+   const field=(name,label,value='',attrs='')=>'<label>'+label+'<input class="in" name="'+name+'" value="'+esc(value||'')+'" '+attrs+'></label>';
+   const tabs=[['today','امروز من · '+fa(todayCount)],['goods','اقلام من'],['done','انجام‌شده']];
+   const editor='<form class="reyForm"><strong>'+(edit<0?'برنامه شخصی جدید':esc(title(data)))+'</strong>'+
+    (data.ref?field('supplier','تأمین‌کننده',data.supplier,'maxlength="100"'):field('task','عنوان کار شخصی',data.name,'required maxlength="160"'))+
+    field('due','تاریخ پیگیری',data.date,'required dir="ltr"')+
+    '<label><input type="checkbox" name="high" '+(data.high?'checked':'')+'> اولویت بالا</label>'+
+    '<label>وضعیت شخصی<select name="stage" class="in">'+stages.map((s,i)=>'<option value="'+i+'" '+(data.stage===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
+    '<label>نتیجه پیگیری<textarea class="in" maxlength="500" name="note"></textarea></label><button class="btn p">ذخیره</button>'+
+    (edit>=0?'<button type="button" class="cp" data-edit="-1">بازگشت</button>':'')+'</form>';
+   body.innerHTML='<nav>'+tabs.map(([k,t])=>'<button aria-pressed="'+(k===tab)+'" data-tab="'+k+'">'+t+'</button>').join('')+'</nav>'+
+    '<div class="reyGrid">'+(edit>=0||tab==='today'?editor:'')+
+    '<section><div class="reyTools"><input class="in" type="search" placeholder="جست‌وجوی عنوان یا کد" value="'+esc(search)+'">'+
+    (tab==='goods'?'<select class="in" aria-label="مرحله سندپرداز"><option value="all">همه مراحل</option><option value="mamur">گزارش مأمور</option><option value="sabt">ثبت فاکتور</option><option value="review">نیازمند بررسی</option></select>':'')+
+    '</div><div id="reyList"></div></section></div>';
+   const input=body.querySelector('[type=search]'),select=body.querySelector('.reyTools select');
+   input.oninput=()=>{search=input.value;page=0;list()};
+   if(select){select.value=filter;select.onchange=()=>{filter=select.value;page=0;list()}}
+   function phase(x){
+    if(!x||x.reyReview||x.gone&&!x.reyRegistered)return 'review';
+    return x.reyRegistered?'sabt':srcOf(x);
+   }
+   function card({r,i}){
+    const x=linked(r),status=phase(x);
+    const action=x&&W.box&&canWT(FORM.box)&&status==='mamur'&&(isOpen(x)||x.reyPurchased&&x.st==='me'&&!x.fac&&!x.rs);
+    const info=r.ref?[r.source==='nt_kbox_th_v1'?'تهران':'نهبندان',x?.code,x?.qty,x?.unit,x?.req,
+      status==='review'?'نیازمند بررسی':status==='sabt'?'ثبت فاکتور':x.st==='me'?'منتظر فاکتور':'گزارش مأمور',r.supplier]:[];
+    return '<article><b>'+esc(title(r))+'</b><small>'+esc(info.filter(Boolean).join(' · '))+'</small>'+
+      '<span class="'+(active(r)&&r.date<today?'late':'')+'">'+(active(r)&&r.date<today?'عقب‌افتاده · ':'')+(r.high?'فوری · ':'')+fa(esc(r.date))+' · '+stages[r.stage]+'</span>'+
+      (r.log?.length?'<details><summary>سوابق پیگیری</summary>'+r.log.slice().reverse().map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>':'')+
+      '<div><button class="cp" data-edit="'+i+'">ویرایش و پیگیری</button>'+
+      (action?'<button class="cp" data-buy="'+i+'" data-undo="'+(x.st==='me')+'">'+(x.st==='me'?'بازگرداندن به صف':'خرید شد')+'</button>':'')+'</div></article>';
+   }
+   function list(){
+    const visible=rows.map((r,i)=>({r,i})).filter(({r})=>{
+     if(tab==='done'?active(r):!active(r))return false;
+     const x=linked(r);
+     if(tab==='today'&&r.ref&&r.date>today)return false;
+     if(tab==='goods'&&(!r.ref||filter!=='all'&&phase(x)!==filter))return false;
+     return norm([title(r),x?.code,r.supplier].join(' ')).includes(norm(search));
+    }).sort((a,b)=>a.r.date.localeCompare(b.r.date)||Number(b.r.high)-Number(a.r.high));
+    const max=Math.max(1,Math.ceil(visible.length/20));
+    page=Math.min(page,max-1);
+    $('reyList').innerHTML=(visible.slice(page*20,page*20+20).map(card).join('')||'<p>موردی برای نمایش نیست.</p>')+
+      (max>1?'<button data-page="-1" '+(!page?'disabled':'')+'>قبلی</button> '+fa(page+1)+' از '+fa(max)+' <button data-page="1" '+(page+1>=max?'disabled':'')+'>بعدی</button>':'');
+   }
+   list();modal.scrollTop=0;
+   body.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b||busy||!valid())return;
+    if(b.dataset.tab){tab=b.dataset.tab;search='';filter='all';page=0;draw()}
+    if(b.dataset.page){page+=Number(b.dataset.page);list();modal.scrollTop=0}
+    if(b.hasAttribute('data-edit'))draw(Number(b.dataset.edit));
+    if(b.hasAttribute('data-buy')){
+     const r=rows[Number(b.dataset.buy)],x=linked(r),undo=b.dataset.undo==='true';
+     if(!x||!canWT(FORM.box)||!W.box)return;
+     if(!confirm((undo?'بازگرداندن به صف عمومی خرید':'ثبت خرید و خروج از صف عمومی')+' — '+x.name+'؟'))return;
+     const all=box(),live=all.find(y=>y.id===x.id);
+     if(!valid()||!live||JSON.stringify(live)!==JSON.stringify(x)||phase(live)!=='mamur'||
+        (undo?(!live.reyPurchased||live.st!=='me'||live.fac||live.rs):!isOpen(live))){
+      msg.textContent='وضعیت تغییر کرده است. باکس را دوباره بررسی کنید.';return;
+     }
+     live.reyHistory=[...(live.reyHistory||[]),{action:undo?'restore':'buy',by:myName(),at:new Date().toISOString()}];
+     if(undo){delete live.st;delete live.stAt;delete live.stBy;delete live.reyPurchased}
+     else Object.assign(live,{st:'me',stAt:today,stBy:myName(),reyPurchased:true});
+     if(!put(BK,all)){msg.textContent='ذخیره انجام نشد';return}
+     sel.delete(x.id);drawBox();draw();
+     msg.textContent=undo?'به صف خرید برگشت':'خرید ثبت شد و در انتظار فاکتور است';
+    }
+   };
+   const form=body.querySelector('form');
+   if(!form)return;
+   form.onsubmit=e=>run(e,async f=>{
     const date=lat(f.due.value.trim()),name=f.task?.value.trim();
     if(!/^14\d\d\/(0[1-9]|1[012])\/(0[1-9]|[12]\d|3[01])$/.test(date)||(+date.slice(5,7)>6&&date.endsWith('31')))return msg.textContent='تاریخ را مانند '+today+' وارد کنید.';
     if(!data.ref&&!name)return msg.textContent='عنوان کار را وارد کنید.';
     const next=rows.slice(),stage=+f.stage.value;
     next[edit<0?rows.length:edit]={...data,name,date,stage,high:f.high.checked,supplier:f.supplier?.value.trim(),log:[...(data.log||[]),todayJ()+' · '+stages[stage]+' · '+f.note.value.trim()]};
-    await save(next);if(valid())draw();
+    await save(next);if(valid()){search='';page=0;draw()}
    });
   }
   async function run(e,action){
@@ -84,7 +144,7 @@ function reyShow(id){$('rey').start(id)}
    if(!valid())return;
    let i=id?rows.findIndex(r=>r.ref===id&&r.source===BK):-1;
    if(id&&i<0&&box().some(x=>x.id===id)){
-    i=rows.length;await save([...rows,{source:BK,ref:id,date:todayJ(),stage:0,log:[]}]);
+    i=rows.length;await save([...rows,{source:BK,snapshot:box().find(x=>x.id===id)?.name,ref:id,date:todayJ(),stage:0,log:[]}]);
    }else if(!old)await save([]);
    if(valid())draw(i);
   });
