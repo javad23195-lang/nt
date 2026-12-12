@@ -1,0 +1,28 @@
+name: Build approved buyer desk release
+on:
+  push:
+    branches: [maintenance/reyhani-release-build]
+    paths: ['.github/workflows/reyhani-release-build.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install Pillow
+      - run: sh _dev/build.sh
+      - run: npm install --prefix /tmp/rey playwright@1.51.1
+      - run: CHROMIUM=$(which google-chrome) NODE_PATH=/tmp/rey/node_modules node _dev/test/rey.cjs
+      - name: Save tested output on build branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp _dev/out.html سامانه-نت.html
+          git add -- سامانه-نت.html
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Build tested Reyhani desk'
+          gh auth setup-git
+          git push origin HEAD:refs/heads/maintenance/reyhani-release-build
