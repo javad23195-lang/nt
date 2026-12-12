@@ -37,6 +37,7 @@ function openGroup(c,key){
  const g=list(c).find(x=>x.key===key);
  if(!g){alert('این برگه دیگر در صف اقدام شما نیست.');return}
  window.focus();
+ if(typeof document!=='undefined')document.getElementById?.('unitPrefs')?.close();
  const i=DOCS.findIndex(d=>d.name==='انبار');window.show(i);
  let tries=0;
  const timer=setInterval(()=>{
@@ -45,33 +46,71 @@ function openGroup(c,key){
   if(frame?.whAlertFocus?.(g.stage,g.ids))clearInterval(timer);
  },250);
 }
+const defaults={sound:true,net:true,wh:true,back:true,minutes:1440};
+function prefs(c){
+ try{return {...defaults,...JSON.parse(localStorage.getItem('prefs:'+c.key))}}catch{return {...defaults}}
+}
+function historyFor(c){
+ try{const h=JSON.parse(localStorage.getItem('events:'+c.key));return Array.isArray(h)?h:[]}catch{return []}
+}
 function notify(c,g,title,body,previewOnly=false){
- const n=new Notification(title,{body,tag:previewOnly?'wh-preview':c.key+g.key});
- n.onclick=()=>{n.close();openGroup(c,g.key)};
+ const at=Date.now(),id=at+'-'+Math.random();
+ function record(result){
+  try{
+   const h=historyFor(c),entry=h.find(x=>x.id===id);
+   if(entry)entry.result=result;
+   else h.unshift({at,id,title,result});
+   localStorage.setItem('events:'+c.key,JSON.stringify(h.slice(0,20)));
+  }catch{}
+ }
+ record('درخواست ارسال شد');
+ try{
+  const n=new Notification(title,{body,silent:!prefs(c).sound,tag:previewOnly?'wh-preview':c.key+g.key});
+  n.onshow=()=>record('گزارش نمایش از مرورگر');
+  n.onerror=()=>record('خطای مرورگر');
+  n.onclick=()=>{record('کلیک شد');n.close();if(g)openGroup(c,g.key)};
+ }catch(e){record('خطای ساخت اعلان');if(previewOnly)throw e}
 }
 function check(){
  const c=context();if(!c||window.Notification?.permission!=='granted')return;
  const run=()=>{
   if(context()?.key!==c.key)return;
   const s=state(c);if(!s)return;
-  const groups=list(c),now=stamps(groups),today=day();
-  if(s.day!==today&&groups.length){
-   notify(c,groups[0],'کارهای باز انبار',groups.length.toLocaleString('fa')+' برگه در صف اقدام شما');
-  }else for(const g of groups)if(now[g.key].some(token=>!s.seen[g.key]?.includes(token)))notify(c,g,titles[g.stage],'برای مشاهده برگه کلیک کنید');
-  if(s.day!==today||JSON.stringify(s.seen)!==JSON.stringify(now))localStorage.setItem(c.key,JSON.stringify({day:today,seen:now}));
+  const p=prefs(c),groups=list(c),now=stamps(groups),today=day(),time=Date.now();
+  const active=groups.filter(g=>p[g.stage]);
+  const fresh=active.filter(g=>now[g.key].some(token=>!s.seen[g.key]?.includes(token)));
+  const due=p.minutes===1440?s.day!==today:p.minutes>0&&time-s.last>=p.minutes*60000;
+  if(fresh.length){
+   for(const g of fresh)notify(c,g,titles[g.stage],'برای مشاهده برگه کلیک کنید');
+  }else if(due&&active.length){
+   notify(c,active[0],'کارهای باز انبار',active.length.toLocaleString('fa')+' برگه در صف اقدام شما');
+  }
+  if(!s.last||fresh.length||due||s.day!==today||JSON.stringify(s.seen)!==JSON.stringify(now))
+   localStorage.setItem(c.key,JSON.stringify({day:today,seen:now,last:!s.last||fresh.length||due?time:s.last}));
  };
  if(navigator.locks)navigator.locks.request(c.key,{ifAvailable:true},lock=>{if(lock)run()}).catch(()=>{});
  else run();
 }
+window.addEventListener('ntsyncphase',()=>{if(window.ntSync?.state?.().phase==='ok')check()});
 function preview(c,title){
  const groups=list(c);
  try{
-  if(groups.length)notify(c,groups[0],title,'برای باز کردن اولین برگه در نوبت کلیک کنید',true);
-  else new Notification(title,{body:'برگه‌ای در نوبت شما نیست.'});
+  notify(c,groups[0],title,groups.length?'برای باز کردن اولین برگه در نوبت کلیک کنید':'برگه‌ای در نوبت شما نیست.',true);
   return 'درخواست اعلان به مرورگر ارسال شد. اگر نمایان نشد، اعلان مرورگر در ویندوز و حالت «مزاحم نشوید» را بررسی کنید.';
  }catch(e){return 'مرورگر نتوانست اعلان بسازد. مجوز اعلان سایت را بررسی کنید.'}
 }
 window.whAlerts={
+ settings(role){
+  const c=context();if(!c||c.role!==role)return null;
+  return {prefs:prefs(c),history:historyFor(c),count:list(c).length,active:!!state(c)};
+ },
+ change(role,k,v){
+  const c=context();if(!c||c.role!==role)return;
+  if(k==='minutes'){if(![0,30,60,120,240,1440].includes(v))return}
+  else if(typeof v!=='boolean'||!['sound',...(role==='wh'?['wh','back']:['net'])].includes(k))return;
+  localStorage.setItem('prefs:'+c.key,JSON.stringify({...prefs(c),[k]:v}));
+  const s=state(c);if(s&&k==='minutes')localStorage.setItem(c.key,JSON.stringify({...s,last:Date.now(),day:day()}));
+ },
  enabled(){const c=context();return !!(c&&state(c)&&window.Notification?.permission==='granted')},
  test(){
   const c=context();
@@ -84,14 +123,14 @@ window.whAlerts={
  },
  async toggle(){
   const c=context();if(!c)return;
-  if(state(c)&&window.Notification?.permission==='granted'){
+  if(state(c)){
    if(confirm('اعلان انبار روی این سیستم خاموش شود؟'))localStorage.removeItem(c.key);
    return;
   }
   if(!window.Notification){alert('این مرورگر از اعلان ویندوز پشتیبانی نمی‌کند.');return}
   if(await Notification.requestPermission()!=='granted'){alert('برای دریافت اعلان، دسترسی اعلان این سایت را در تنظیمات مرورگر فعال کنید.');return}
   if(context()?.key!==c.key)return;
-  const groups=list(c);localStorage.setItem(c.key,JSON.stringify({day:day(),seen:stamps(groups)}));
+  const groups=list(c);localStorage.setItem(c.key,JSON.stringify({day:day(),last:Date.now(),seen:stamps(groups)}));
   return preview(c,'اعلان انبار فعال شد');
  }
 };
