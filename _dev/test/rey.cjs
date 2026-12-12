@@ -20,7 +20,7 @@ const doc=JSON.parse(html.slice(start,html.indexOf('];\nconst $',start)+1)).find
  await p.route('**/*',r=>r.fulfill({contentType:'text/html',body:Buffer.from(doc.b64,'base64')}));
  await p.addInitScript(()=>{
  window.ntSync={canSee:()=>true,canWriteTab:()=>true,reyOwner:()=>window.owner||''};
- localStorage.nt_kbox_v1=JSON.stringify([{name:'قطعه نمونه',id:'s',qty:3,imp:1}]);
+ localStorage.nt_kbox_v1=JSON.stringify([{name:'قطعه نمونه',id:'sp-1405-90-1-42',code:'42',pno:'12',py:'1405',unit:'عدد',qty:'3',imp:1}]);
  });
  await p.goto('https://localhost/');
  assert.equal(await p.locator('[data-rey]').count(),0);
@@ -35,10 +35,40 @@ const doc=JSON.parse(html.slice(start,html.indexOf('];\nconst $',start)+1)).find
  await p.fill('#rey textarea','یادداشت ساختگی');await p.click('#rey form button');
  await p.waitForSelector('#rey [name=task]');await p.fill('#rey [name=task]','پیگیری نمونه');await p.click('#rey form button');
  await p.waitForSelector('#rey article:nth-of-type(2)');
+ await p.screenshot({path:'rey-today.png'});
+ await p.click('[data-tab=goods]');
+ p.on('dialog',d=>d.accept());
+ await p.click('[data-buy]');
+ const shared=()=>p.evaluate(()=>JSON.parse(localStorage.nt_kbox_v1));
+ assert.equal((await shared())[0].st,'me');
+ assert.equal(await p.locator('[data-rey]').count(),0);
+ await p.click('[data-undo=true]');
+ assert.ok(!(await shared())[0].st);
  await p.click('#reyClose');await p.click('[data-rey]');await enter();
  assert.equal(await p.locator('#rey article').count(),2);
  assert.ok((await p.textContent('#rey')).includes('یادداشت ساختگی'));
  assert.ok(!await p.evaluate(()=>JSON.stringify(localStorage).includes('یادداشت ساختگی')));
+ await p.click('[data-tab=goods]');
+ await p.click('[data-buy]');
+ await p.evaluate(async()=>{
+  window.ntReport={readAoa:()=>[['سال مالی','شماره','ردیف','کد کالا','شرح کالا','مقدار','واحد'],['1405','12','1','42','قطعه نمونه','3','عدد']]};
+  await importBox(new Blob(), 'sabt');
+ });
+ assert.equal((await shared())[0].reyRegistered,'sb-1405-12-1-42');
+ await p.click('#reyClose');await p.click('#reyOpen');await enter();
+ await p.click('[data-tab=goods]');
+ assert.ok((await p.textContent('#reyList')).includes('ثبت فاکتور'));
+ await p.setViewportSize({width:390,height:844});
+ await p.screenshot({path:'rey-mobile.png'});
+ assert.ok(await p.evaluate(()=>document.querySelector('#rey').scrollWidth<=document.querySelector('#rey').clientWidth+1));
+ await p.click('#reyClose');
+ await p.evaluate(()=>{
+ const records=Array.from({length:1000},(_,i)=>({id:'demo'+i,name:'قطعه '+i,imp:1}));
+ localStorage.nt_kbox_v1=JSON.stringify(records);drawBox();
+ });
+ assert.equal(await p.locator('[data-rey]').count(),20);
+ await p.click('[data-step="1"]');
+ await p.click('[data-rey]');await enter();
  await p.evaluate(()=>{window.owner='';dispatchEvent(new Event('ntsyncphase'))});
  assert.equal(await p.isVisible('#rey'),false);assert.equal(await p.locator('[data-rey]').count(),0);
  console.log('PASS grant, encrypted storage, plan, reload on reopen, dedup and revoke');
