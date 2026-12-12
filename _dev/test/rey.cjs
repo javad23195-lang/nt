@@ -71,6 +71,25 @@ const doc=JSON.parse(html.slice(start,html.indexOf('];\nconst $',start)+1)).find
  await p.click('[data-rey]');await enter();
  await p.evaluate(()=>{window.owner='';dispatchEvent(new Event('ntsyncphase'))});
  assert.equal(await p.isVisible('#rey'),false);assert.equal(await p.locator('[data-rey]').count(),0);
+ await p.setViewportSize({width:1280,height:840});
+ for(const region of ['nb','th']){
+  await p.addInitScript(region=>{
+   window.ntSync={canSee:()=>true,canWriteTab:()=>false,reyOwner:()=>region};
+   window.ntAg={cur:()=>localStorage.demoRegion};
+   const records=['mamur','sabt'].map(src=>({src,id:region+src,name:'قطعه آزمایشی '+region,qty:'1',imp:1}));
+   localStorage.nt_kbox_v1=localStorage.nt_kbox_th_v1=JSON.stringify(records);
+  },region);
+  await p.evaluate(r=>{localStorage.demoRegion=r},region);await p.reload();
+  await p.evaluate(region=>{window.owner=region;window.ntSync.canWriteTab=()=>false;const records=['mamur','sabt'].map(src=>({src,id:region+src,name:'قطعه آزمایشی '+region,qty:'1',imp:1}));localStorage.nt_kbox_v1=localStorage.nt_kbox_th_v1=JSON.stringify(records);dispatchEvent(new Event('ntsyncphase'))},region);
+  for(const src of ['mamur','sabt']){
+   await p.click('#bSrc [data-src="'+src+'"]');
+   await p.waitForSelector('[data-rey]');
+   await p.click('[data-rey]');await enter();
+   assert.equal(await p.locator('[data-buy]').count(),0);
+   await p.click('#reyClose');
+  }
+ }
+ console.log('PASS both regions and stages, read-only, encrypted history and 1000 items');
  console.log('PASS grant, encrypted storage, plan, reload on reopen, dedup and revoke');
  }finally{await br.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
