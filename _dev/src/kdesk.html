@@ -25,7 +25,7 @@
 </head>
 <body>
 <div class="wrap">
-<header><div class="tt"><h1>میز خرید</h1><p class="sub" id="hSub"></p></div></header>
+<header><div class="tt"><h1>میز خرید</h1><p class="sub" id="hSub"></p></div></header><button type="button" class="btn p w" id="personalDesk" hidden>میز کار من</button>
 <div class="top"><div id="dDec"></div><div id="alerts"></div><div id="dOther"></div></div>
 <div class="cols"><div class="lc" id="dList"></div><div class="lc" id="dPre"></div><div class="lc" id="dFac"></div></div>
 <div id="dEmpty"></div>
@@ -53,7 +53,11 @@ function stats(a){ a=a||AG; const K=k=>agK(k,a), nb=a==='nb';
   const F=arr(K('nt_factor_v1')).filter(r=>r&&r.id), miss=F.filter(r=>r.cat!=='sookht'&&!String(r.title||'').trim()), sp=F.filter(r=>r.cat==='kala'&&!r.sp), dl=F.filter(r=>r.cat==='kala'&&r.sp&&!r.deliver), un=F.filter(r=>!r.rep), debt=F.filter(r=>r.kind==='اعتباری'&&!r.paid);
   return {nb,dl,B,Bo,imp,late,teh,boxAge,W,wN,wD,last,ds,gap,left,S,Sn,P,Pw,Pd,Po,F,miss,sp,un,debt,debtSum:debt.reduce((a,r)=>a+(+r.amt||0),0)}; }
 /** ارزان‌ترین ترکیب یک استعلام (هر قلم از ارزان‌ترین فروشنده) */
-function draw(){ const s=stats(), L='لیست خرید', PF='پیش‌فاکتور', FC='فاکتور خرید', AP=canAppr();
+$('personalDesk').onclick=()=>{
+ const owner=parent.ntSync?.reyOwner?.();if(!owner)return;
+ sessionStorage.setItem('desk-intent',JSON.stringify({owner,at:Date.now()}));goTab('لیست خرید','ntk_pane','box');
+};
+function draw(){ $('personalDesk').hidden=!parent.ntSync?.reyOwner?.();const s=stats(), L='لیست خرید', PF='پیش‌فاکتور', FC='فاکتور خرید', AP=canAppr();
   const BOX='باکس سندپرداز', WK='خرید هفتگی', WT='آب شیرین', SV='خدمات تدارکات', K='ntk_pane';
   khSub(dayName(TODAY)+' '+fa(String(TODAY).slice(0,4)));
   /* تصمیم با شما: اولین پیش‌فاکتور منتظر تایید */

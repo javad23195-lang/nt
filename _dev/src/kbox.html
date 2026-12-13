@@ -231,13 +231,24 @@ body.tbl .bhd:has(+#bList:not(:has(.bx))){display:none}
 @media(max-width:680px){#rey .reyGrid:has(form){grid-template-columns:minmax(0,1fr)}#rey{padding:10px}#rey nav button{padding:6px;font-size:.86rem}}
 #rey .late{color:#ad420b}
 #rey .stats{display:flex;flex-wrap:wrap;gap:12px;background:#124c52;color:white;padding:14px;border-radius:14px}
+.deskBadge,#deskNotice:not(:empty){display:block;font-weight:700;color:#075e57;background:#e4f4ef;border-radius:10px;padding:7px;margin:6px 0}
+#bList [data-rey][aria-pressed=true]{background:#075e57;color:white}
+#rey .stats{margin:12px 0;justify-content:space-around}
+#rey .stats span{display:grid;gap:4px;text-align:center;font-size:.88rem}
+#rey .stats b{font-size:1.35rem}
+#rey nav{clear:both}
+#rey nav button{flex:auto}
+#reyOpen{background:#075e57;padding:10px 24px}
+#rey[hidden],.wrap.deskActive>:not(#rey){display:none!important}
+#rey{margin:0 auto;width:100%;max-width:1080px;max-height:none;box-sizing:border-box;overflow:visible}
+#reyClose{min-height:42px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header><div class="tt"><h1>لیست خرید</h1><p class="sub" id="hSub"></p></div></header>
-<button hidden class="btn p" id="reyOpen">امروز من · باکس ریحانی</button>
-<dialog id="rey"><button class="cp" id="reyClose">بستن و قفل</button><h2>میز کار ریحانی</h2><div id="reyBody"></div><p role="status" id="reyMsg"></p></dialog>
+<button hidden class="btn p" id="reyOpen">میز کار من</button>
+<div id="deskNotice" role="status"></div><section hidden id="rey"><button class="cp" id="reyClose">بازگشت به لیست و قفل</button><h2>میز کار من</h2><div id="reyBody"></div><p role="status" id="reyMsg"></p></section>
 <div class="seg" id="seg" role="group" aria-label="بخش">
   <button type="button" data-p="box" aria-pressed="true">باکس سندپرداز<span class="n" id="nBox"></span></button>
   <button type="button" data-p="week" aria-pressed="false">هفتگی<span class="n" id="nWeek"></span></button>
@@ -607,7 +618,7 @@ function bxHTML(x,U){ const d=daysSince(x.need||x.date), texts=[...new Set([x.wh
   const on=sel.has(x.id), rk=reqNo(x), rc=RQC.get(rk);
   return `<div class="bx${rc?' rq':''}${x.st&&x.st!==SEND&&!waitRcv(x)&&!waitFac(x)?' dn':''}${on?' sel':''}" data-id="${esc(x.id)}"${rc?` style="--rq:${rc}"`:''}>
     <div class="r1">${W.box?`<button type="button" class="st" data-imp aria-pressed="${!!x.imp}" aria-label="ضروری">${ico('star')}</button>`:(x.imp?`<span class="st" aria-label="ضروری" style="background:var(--am);border-color:var(--am);color:var(--nv)">${ico('star')}</span>`:'')}
-      <div class="tx"><span class="bn">${esc(x.name)}</span><span class="mt">${[x.code?'کد '+esc(fa(x.code)):'',x.req?esc(x.req):''].filter(Boolean).join('، ')}</span>${rk?`<span class="rqc${rc?' c':''}"${rc?` style="--rq:${rc}"`:''}>درخواست ${esc(fa(rk))}</span>`:''}${x.mv&&AGN[x.mv]?`<span class="fr${x.mv==='th'?' th':''}">${ico('truck')}از ${esc(AGN[x.mv])}${x.add?' '+esc(fa(x.add)):''}${x.by?'، '+esc(x.by):''}</span>`:''}${u||W.box?`<button type="button" class="un${u?'':' no'}" data-un ${W.box?'':'disabled'} aria-expanded="${uOpen===x.id}" title="${W.box?'تغییر واحد این درخواست':''}">${u?'واحد '+esc(u):'+ واحد'}</button>`:''}${need}${reyVisible?'<button type="button" class="cp" data-rey>＋ افزودن به باکس من</button>':''}</div>
+      <div class="tx"><span class="bn">${esc(x.name)}</span><span class="mt">${[x.code?'کد '+esc(fa(x.code)):'',x.req?esc(x.req):''].filter(Boolean).join('، ')}</span>${rk?`<span class="rqc${rc?' c':''}"${rc?` style="--rq:${rc}"`:''}>درخواست ${esc(fa(rk))}</span>`:''}${x.mv&&AGN[x.mv]?`<span class="fr${x.mv==='th'?' th':''}">${ico('truck')}از ${esc(AGN[x.mv])}${x.add?' '+esc(fa(x.add)):''}${x.by?'، '+esc(x.by):''}</span>`:''}${u||W.box?`<button type="button" class="un${u?'':' no'}" data-un ${W.box?'':'disabled'} aria-expanded="${uOpen===x.id}" title="${W.box?'تغییر واحد این درخواست':''}">${u?'واحد '+esc(u):'+ واحد'}</button>`:''}${need}${deskAction(x)}</div>
       <div class="q">${esc(fa(x.qty||''))}<small>${esc(x.unit||'')}</small></div><button type="button" class="shr" data-shr aria-label="اشتراک یا کپی همین قلم برای تامین‌کننده">${SHR}</button></div>
     ${uOpen===x.id&&W.box?`<div class="uch"><span>واحد همه اقلام درخواست ${esc(fa(x.no||''))}:</span>${unitChoices(U2).map(c=>`<button type="button" class="cp" data-setu="${esc(c)}" aria-pressed="${c===u}">${esc(c)}</button>`).join('')}${U2[docKey(x)]?'<button type="button" class="cp" data-setu="">خودکار</button>':''}</div>`:''}
     ${texts.length?`<div class="why">${texts.map(esc).join(' — ')}</div>`:''}${stTag?`<div class="tg">${stTag}</div>`:''}${phHTML(x)}${thrHTML(x)}
@@ -618,7 +629,7 @@ function bxHTML(x,U){ const d=daysSince(x.need||x.date), texts=[...new Set([x.wh
       :`<div class="acts"><button type="button" class="g" data-st="me">${ico('cart')}خریدم</button><button type="button" data-st="${SEND}"${x.mv===OA?' title="برگرداندن به باکس مأمور '+AGN[OA]+'"':''}>${ico('truck')}مأمور ${AGN[OA]}</button><button type="button" class="r" data-st="x">${ico('ban')}لازم نیست</button><button type="button" data-sel aria-pressed="${on}">${ico(on?'boxck':'box0')}انتخاب</button></div>`):'<div class="pad"></div>'}</div>`; }
 function setItem(id,fn){ const A=box(), x=A.find(y=>y.id===id); if(!x) return; fn(x); put(BK,A); drawBox(); }
 $('bList').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
-  if(b.hasAttribute('data-rey')){reyShow(b.closest('.bx').dataset.id);return}
+  if(b.hasAttribute('data-rey')){reyShow(b.closest('.bx').dataset.id,b.getAttribute('aria-pressed')==='true');return}
   if(b.hasAttribute('data-phv')){ phView(b.closest('.bx').dataset.id); return; }
   if(b.hasAttribute('data-thm')){ const id=b.closest('.bx').dataset.id; if(thOpen.has(id)) thOpen.delete(id); else thOpen.add(id); ntSeen(id); drawBox(); return; }
   if(b.hasAttribute('data-shr')||b.hasAttribute('data-sel')){} else if(!W.box) return;

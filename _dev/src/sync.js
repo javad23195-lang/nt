@@ -1006,8 +1006,8 @@ function viewUserEdit(id){
       <div class="syaccm"><label class="chk"><input type="radio" name="syAcc" value="lim" ${lim?'checked':''}>محدود</label><label class="chk"><input type="radio" name="syAcc" value="full" ${lim?'':'checked'}>کامل — همه زبانه‌ها</label></div>
       <div id="syAclList" ${lim?'':'hidden'}>${aclRows(a)}</div></div>
     <div class="sycard"><h3>تدارکات</h3>
-      <label class="chk"><input type="checkbox" id="syRey" ${u&&u.rey===1?'checked':''}>باکس ریحانی و افزودن از باکس خرید</label>
-      <small>فقط برای حساب آقای ریحانی با دسترسی مشاهده باکس سندپرداز. برنامه خصوصی روی مرورگر خودش ذخیره می‌شود.</small></div>
+      <label class="chk"><input type="checkbox" id="syRey" ${u&&u.rey===1?'checked':''}>میز کار من در تدارکات</label>
+      <small>با مجوز دیدن، برنامه شخصی در دسترس است. برای پذیرش عمومی مسئولیت، مجوز ثبت باکس سندپرداز لازم است.</small></div>
     <div class="sycard" id="syApCard"><h3>تایید پیش‌فاکتور</h3>
       <label class="chk"><input type="checkbox" id="syUAppr" ${u&&u.appr?'checked':''}>این کاربر پیش‌فاکتورهای بخش خرید را تایید یا رد می‌کند (مدیر)</label>
       <small>سیستم مدیر اصلی همیشه می‌تواند تایید کند.</small></div>
@@ -1082,7 +1082,6 @@ function viewUserEdit(id){
       if(D.length && !all){ if(sv.length) X[nid].sees=sv.slice(0,60); else if(D.length>1) X[nid].sees=L.slice(0,60); } }
     if($('syRey').checked){
       if(dev || (ac && !['r','w'].includes(ac['باکس سندپرداز'])))return msg('دسترسی دیدن یا ثبت باکس سندپرداز لازم است',true);
-      if(Object.keys(X).some(k=>k!==nid&&X[k].rey===1))return msg('مجوز باکس ریحانی قبلاً به حساب دیگری داده شده است',true);
       X[nid].rey=1;
     }else delete X[nid].rey;
     if($('syUNoPin').checked) X[nid].nopin=1; else delete X[nid].nopin;
@@ -1711,7 +1710,7 @@ function reyOwner(){
   try{reyCache={raw,users:usersGet(JSON.parse(raw)?.[UKEY]||'')}}catch(e){return ''}
  }
  const users=reyCache.users,u=users?.[cfg.uid];
- if(!u||u.off||u.rey!==1||Object.values(users).filter(v=>v?.rey===1).length!==1)return '';
+ if(!u||u.off||u.rey!==1)return '';
  return JSON.stringify([cfg.d,cfg.uid]);
 }
 window.ntSync={reyOwner,memUse,listsPut:w=>{ if(!isAdmin()) throw new Error('BAD'); return listsPut(w); },state:()=>({phase,note,stage,busy,mode:mode(),at:(st()||{}).at||''}),fmtAt,khForms:()=>KHFORMS.filter(n=>tabAcc(n)!=='h'),formLabel:n=>FLABEL[n]||n,T,lockNow,canLock:()=>pinNeeded(),get cfg(){ return cfg; },st,sync,collect,hashOf,mergeAll,baseGet,outgoing,usersGet,seenGet,canSee:n=>tabAcc(n)!=='h',
