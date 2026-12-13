@@ -242,6 +242,9 @@ try{ const T=$('tabs');
   const q=document.createElement('button'); q.type='button'; q.id='ntKQuick'; q.hidden=!document.body.classList.contains('ws-kh'); q.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ثبت سریع'; T.parentNode.insertBefore(q,T);
   q.addEventListener('click',()=>{ const a=KACTS.find(actOk); if(a) go(a[0],a[1]); });
   const g=document.createElement('button'); g.type='button'; g.id='ntKSet'; g.className='tab'; g.hidden=!document.body.classList.contains('ws-kh'); g.style.order='-1'; g.innerHTML='<span class="i"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="ts">تنظیم</span>';
+  // Direct invoice navigation can target the already visible settings frame.
+  const fi=idx('فاکتور خرید');
+  if(fi>=0)tabs[fi].addEventListener('click',resumeInvoice,true);
   T.appendChild(g); g.addEventListener('click',()=>{ try{ localStorage.setItem('ntf_pane','set'); }catch(e){} go('فاکتور خرید'); try{ const i=idx('فاکتور خرید'); frames[i].contentWindow.postMessage({nt:'show'},'*'); }catch(e){} });
   /* نام کوتاه زبانه‌های خرید در منوی کناری (میز، لیست، پیش‌فاکتور، فاکتور) */
   const SH={'میز خرید':'میز','لیست خرید':'لیست','پیش‌فاکتور':'پیش‌فاکتور','فاکتور خرید':'فاکتور'};
@@ -338,6 +341,14 @@ function openSheet(kind){
   const f=sh.querySelector('button'); if(f) try{ f.focus(); }catch(e){}
 }
 /** رفتن به زبانه و (اگر خواسته شد) زدن دکمه افزودن همان زبانه، بعد از بارگذاری */
+function resumeInvoice(){
+  try{
+    if(localStorage.getItem('ntf_pane')!=='set')return;
+    const last=sessionStorage.getItem('ntf_work_pane');
+    localStorage.setItem('ntf_pane',['book','rep','sp'].includes(last)?last:'add');
+    frames[idx('فاکتور خرید')]?.contentWindow?.postMessage({nt:'show'},'*');
+  }catch(e){}
+}
 function go(name,btn){
   const i=idx(name); if(i<0 || tabs[i].hidden) return;
   closeSheet(false); show(i);
@@ -349,6 +360,7 @@ function go(name,btn){
 }
 nav.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.more){ openKind==='more'?closeSheet():openSheet('more'); return; }
+  if(b.dataset.n==='فاکتور خرید')resumeInvoice();
   if(b.dataset.n) go(b.dataset.n); });
 fab.addEventListener('click',()=>{ try{ navigator.vibrate&&navigator.vibrate(10); }catch(e){} openKind==='add'?closeSheet():openSheet('add'); });
 sh.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b && b.dataset.n) go(b.dataset.n,b.dataset.b); });
