@@ -30,6 +30,7 @@ def patch(name,css,reps):
     k=t.rfind('</script></body>'); assert k>0; t=t[:k]+NM_FIELDS+t[k:]
     d['b64']=base64.b64encode(t.encode('utf-8')).decode('ascii')
 patch('شناسنامه',"""
+.slip .top .cost{background:#17212B;color:#FFFFFF}
 html.nomoney .mny,html.nomoney #tot,html.nomoney #cmBtn,html.nomoney #cmBox,html.nomoney .meter.aj,html.nomoney .meter.kh,html.nomoney .gc,html.nomoney .gsum,
 html.nomoney .slip .cost,html.nomoney #fnBtn,html.nomoney #fnBox,html.nomoney #bCopy,html.nomoney .out{display:none!important}
 """,[
