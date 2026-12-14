@@ -1,0 +1,44 @@
+name: ETS sandbox build
+on:
+  push:
+    branches: [maintenance/ets-review-1405]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          bash _dev/build.sh
+          node _dev/test/ets-review.cjs
+          mkdir -p /tmp/claude-0
+          npm install --prefix /tmp/ets-test --ignore-scripts playwright@1.51.1 xlsx@0.18.5
+          export NODE_PATH=/tmp/ets-test/node_modules
+          export CHROMIUM=$(which google-chrome)
+          python3 - <<'PY'
+          from pathlib import Path
+          f=Path('_dev/test/test69.js')
+          probe="""await fr.click('[data-p="review"]');
+          await fr.click('#etsPrev');
+          await fr.click('#reviewBody summary');
+          await fr.locator('#reviewBody details[open] input').first().check();
+          ok(await fr.locator('#reviewBody details[open] input').first().isChecked(),'saved');
+          ok(await fr.locator('#etsClose').isDisabled(),'incomplete');
+          """
+          f.write_text(f.read_text().replace('ok(errs.length===0',probe+'ok(errs.length===0'))
+          PY
+          node _dev/test/test69.js
+      - uses: actions/checkout@v4
+        with:
+          path: release
+      - run: |
+          cp _dev/out.html release/سامانه-نت.html
+          cd release
+          git add -- سامانه-نت.html
+          git rm .github/workflows/ets-sandbox.yml
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Build tested ETS release'
+          git push origin HEAD:refs/heads/maintenance/ets-review-1405
