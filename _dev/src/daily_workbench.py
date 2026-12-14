@@ -16,16 +16,38 @@ patch("امروز", "if(O.length) out.push", r"""for(let i=O.length-1;i>=0;i--) 
 }
 if(O.length) out.push""")
 
-patch("امروز", "return R.filter(r=>!r.go || cs(r.go));", r"""if(cs('ثبت مشکلات') && !parent.ntSync?.myDevs?.()){
+tarad = next(d for d in docs if d['name']=='تردد و اضافه‌کار')
+source = base64.b64decode(tarad['b64']).decode()
+core = source.split('// ETS core begin',1)[1].split('// ETS core end',1)[0]
+assert 'function etsPending' in core
+patch("امروز", "return R.filter(r=>!r.go || cs(r.go));", core + r"""
+if(cs('تردد و اضافه‌کار')){
+ try{
+  const people=(LS('nt_staff_v1')||[]).filter(p=>p&&p.id&&p.name);
+  const review=etsPending(people,LS('nt_tarad_v1')||{},etsCalendar());
+  if(review){
+   const digits=v=>String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+   R.push({c:review.late?'r':'w',cat:'ets',go:'تردد و اضافه‌کار',
+     t:'پیگیری کارکرد · '+(review.late?'عقب‌افتاده':'مهلت')+' '+digits(review.ym+'/'+review.end),
+     s:review.left?digits(review.left)+' نفر باقی مانده':'آماده بستن نوبت'});
+  }
+ }catch{}
+}
+if(cs('ثبت مشکلات') && !parent.ntSync?.myDevs?.()){
  for(const p of (LS('nt_moshkel_v1')||{}).rows||[]){
   if(p && ntIn(p.dev)&&p.state!=='بسته'&&['بحرانی','بالا'].includes(p.sev))
    R.push({c:'r',cat:'issue',t:p.dev+' — '+p.sev,s:p.desc,tag:p.state,issue:p,go:'ثبت مشکلات'});
  }
 }
-const rank=r=>['bad','stop'].includes(r.cat)?0:r.issue?1:r.cat==='due'||(r.cat==='svc'&&r.dev)?2:r.go==='انبار'?3:4;
+const rank=r=>['bad','stop'].includes(r.cat)?0:r.issue||r.cat==='ets'?1:r.cat==='due'||(r.cat==='svc'&&r.dev)?2:r.go==='انبار'?3:4;
 return R.filter(r=>!r.go || cs(r.go)).sort((a,b)=>rank(a)-rank(b));""")
 
 patch("امروز", "const r=R[+b.dataset.i]; try{", r"""const r=R[+b.dataset.i]; try{
+ if(r.cat==='ets'&&(!parent.ntSync||parent.ntSync.canSee(r.go))){
+  parent.ntEtsJump=Date.now();
+  parent.postMessage({nt:'go',tab:r.go},'*');
+  return;
+ }
  if(r.issue){
   const p=r.issue;
   parent.ntIssueJump={dev:p.dev,key:p.caseRef||JSON.stringify([p.dev,p.y,p.m,p.d,p.sys,p.desc]),at:Date.now()};
@@ -43,7 +65,7 @@ patch("امروز", "const r=R[+b.dataset.i]; try{", r"""const r=R[+b.dataset.i]
  }
 }""")
 
-patch("امروز", "MAX=AT_F?99:7", r"""MAX=Math.max(AT_F?99:7,R.filter(r=>r.dev||r.issue||r.go==='انبار').length)""")
+patch("امروز", "MAX=AT_F?99:7", r"""MAX=Math.max(AT_F?99:7,R.filter(r=>r.dev||r.issue||r.cat==='ets'||r.go==='انبار').length)""")
 
 patch("انبار", "function pdDraw(){", r"""document.addEventListener('visibilitychange',focusPending);
 function focusPending(){
