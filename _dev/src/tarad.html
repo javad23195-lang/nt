@@ -440,7 +440,7 @@ function etsCalendar(now=new Date()){
 function etsStatus(list,state,cal,offset,slot){
  const {ym,days,thurs}=cal.month(offset), end=days[slot], start=slot?days[slot-1]+1:1;
  const key=ym+'#'+slot, record=state.rounds?.[key]||{};
- const people=record.people||list;
+ const people=record.people||list.filter(p=>!record.excluded?.includes(p.id));
  const rows=people.map(p=>{
   const checks=record.checks?.['p:'+p.id]||[];
   const shifts=p.g==='m'&&p.duty?thurs.filter(d=>+d.slice(-2)>=start && (slot===2||+d.slice(-2)<=end)):[];
@@ -457,12 +457,12 @@ function etsPending(list,state,cal){
  while(offset>-120&&cal.month(offset).ym>first)offset--;
  for(let i=offset;i<=0;i++)for(let slot=0;slot<3;slot++){
     const r=etsStatus(list,state,cal,i,slot);
-    if(!r.closed&&(i<0||cal.today.day>=r.end-2))
+    if(r.rows.length&&!r.closed&&(i<0||cal.today.day>=r.end-2))
      return {...r,offset:i,slot,late:i<0||cal.today.day>r.end};
    }
 }
 // ETS core end
-let reviewOffset=0, reviewSlot=0, expanded=new Set();
+let returnToRound=false,reviewOffset=0, reviewSlot=0, expanded=new Set();
 function reviewWrite(){
  try{return canW&&(!parent.ntSync||parent.ntSync.canWriteTab('تردد و اضافه‌کار'));}catch{return false;}
 }
@@ -478,19 +478,25 @@ function renderReview(){
  const r=etsStatus(list,state,cal,reviewOffset,reviewSlot);
  const can=reviewWrite(), lock=!can||r.closed, entries=ents();
  const labels=['تردد و نقص کارت','اضافه‌کاری','مرخصی','مأموریت','ثبت نهایی در ETS'];
+ const missing=list.filter(p=>r.record.excluded?.includes(p.id));
+ const controls=lock?'':'<div class="etsHead">'+
+  '<button class="btn s" id="etsNew">＋ ثبت پرسنل جدید</button>'+
+  (missing.length?'<select id="etsRestore" aria-label="افزودن به این نوبت"><option value="">＋ افزودن به این نوبت</option>'+
+  missing.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('')+'</select>':'')+'</div>';
  const html=r.rows.map(({p,checks,ready,done,shifts},i)=>{
   const items=entries.filter(e=>e.p===p.id&&e.date.slice(0,7)===r.ym&&+e.date.slice(-2)>=r.start&&(reviewSlot===2||+e.date.slice(-2)<=r.end));
   return '<details data-row="'+i+'" '+(expanded.has(p.id)?'open':'')+'><summary><strong>'+esc(p.name)+'</strong><span class="'+(done?'complete':'')+'">'+(done?'تأیید شد':fa(labels.filter((_,k)=>checks[k]).length)+' از ۵')+'</span></summary>'+
   '<div class="hint">ثبت‌های این بازه در نت</div>'+
   (items.length?items.map(e=>'<div class="etsEntry">'+fa(esc(e.date))+' · '+esc(KN[e.k]||'')+' '+(e.m?faHM(e.m):'')+' '+esc(e.desc||'')+'</div>').join(''):'<small>ثبتی وجود ندارد</small>')+
   shifts.map(d=>'<label class="etsShift">کشیک پنجشنبه '+fa(d)+' <select data-date="'+d+'" '+(lock?'disabled':'')+'>'+['','yes','no'].map((v,j)=>'<option value="'+v+'" '+(state.shifts?.[p.id+'|'+d]===v?'selected':'')+'>'+['تعیین نشده','دارد · اضافه‌کاری','ندارد'][j]+'</option>').join('')+'</select></label>').join('')+
-  '<div class="etsChecks">'+labels.map((l,k)=>'<label><input type="checkbox" data-index="'+k+'" '+(checks[k]?'checked ':'')+(lock||k===4&&!ready?'disabled':'')+'> '+l+'</label>').join('')+'</div></details>';
+  '<div class="etsChecks">'+labels.map((l,k)=>'<label><input type="checkbox" data-index="'+k+'" '+(checks[k]?'checked ':'')+(lock||k===4&&!ready?'disabled':'')+'> '+l+'</label>').join('')+'</div>'+
+  (lock?'':'<button type="button" class="btn s d" data-remove="'+i+'">حذف از این نوبت</button>')+'</details>';
  }).join('');
  root.innerHTML='<div class="etsHead"><button class="btn s" id="etsPrev">ماه قبل</button><b>'+fa(r.ym)+'</b><button class="btn s" id="etsNext" '+(reviewOffset===0?'disabled':'')+'>ماه بعد</button></div>'+
  '<div class="chips">'+cal.month(reviewOffset).days.map((d,k)=>'<button class="cp" aria-pressed="'+(k===reviewSlot)+'" data-slot="'+k+'">نوبت '+fa(d)+'</button>').join('')+'</div>'+
  '<p>'+fa(r.rows.length-r.left)+' از '+fa(r.rows.length)+' نفر تأیید شده · '+(r.closed?'بسته شده':'مهلت '+fa(r.ym+'/'+r.end))+'</p>'+
  '<progress max="'+(r.rows.length||1)+'" value="'+(r.rows.length-r.left)+'"></progress>'+
- (html||'<p>ابتدا در بخش افراد، نام و برنامه کاری را ثبت کنید.</p>')+
+ controls+(html||(list.length?'<p>این نوبت خالی است. از فهرست بالا نفر اضافه کنید.</p>':'<p>ابتدا در بخش افراد، نام و برنامه کاری را ثبت کنید.</p>'))+
  '<div class="etsHead"><a href="https://ets.arshiaorang.com/home" target="_blank" rel="noopener noreferrer">ورود به ETS ↗</a><button class="btn p" id="etsClose" '+(!can||!r.rows.length||!r.closed&&(r.left||!reviewOffset&&cal.today.day<r.end-2)?'disabled':'')+'>'+(r.closed?'بازگشایی نوبت':'بستن نوبت')+'</button></div>';
  root.querySelectorAll('details').forEach(el=>el.ontoggle=()=>{
   if(!el.isConnected)return;
@@ -512,9 +518,28 @@ function renderReview(){
   renderReview();say('reviewMsg',ok?'ذخیره شد':'ذخیره نشد. فضای مرورگر را بررسی کنید.',ok?'ok':'bad');
   if(ok&&CK)analyze();
  }
+ if(!lock){
+  $('etsNew').onclick=()=>{
+   document.querySelector('[data-p="ppl"]').click();
+   $('pName').focus();
+   say('pMsg','نام جدید به همه نوبت‌های باز اضافه می‌شود. برای برگشت روی پیگیری ETS بزنید.');
+   returnToRound=true;
+  };
+  root.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
+   const p=r.rows[b.dataset.remove].p;
+   if(!confirm('«'+p.name+'» فقط از نوبت '+fa(r.ym+'/'+r.end)+' حذف شود؟ سوابق و تیک‌ها محفوظ می‌ماند.'))return;
+   save(record=>{record.excluded=[...new Set([...(record.excluded||[]),p.id])];});
+  });
+ }
  root.onchange=e=>{
   const el=e.target;
   if(lock||el.disabled)return;
+  if(el.id==='etsRestore'){
+   if(el.value==='')return;
+   const p=missing[el.value];
+   if(p)save(record=>{record.excluded=record.excluded.filter(id=>id!==p.id);});
+   return;
+  }
   const row=r.rows[el.closest('details').dataset.row];
   expanded.add(row.p.id);
   save(record=>{
@@ -535,7 +560,7 @@ function renderReview(){
   if(record.closed){delete record.closed;delete record.people;}
   else if(!r.left&&r.rows.length){
    record.closed=Date.now();
-   record.people=list.map(({id,name,g,duty})=>({id,name,g,duty}));
+   record.people=r.rows.map(row=>row.p).map(({id,name,g,duty})=>({id,name,g,duty}));
   }
  });
 }
@@ -544,7 +569,10 @@ function renderReview(){
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
   $('pReview').hidden=b.dataset.p!=='review';
-  if(!$('pReview').hidden)openReview();
+  if(!$('pReview').hidden){
+   if(returnToRound)renderReview();else openReview();
+  }
+  returnToRound=false;
   $('pAdd').hidden=b.dataset.p!=='add'; $('pChk').hidden=b.dataset.p!=='chk'; $('pPpl').hidden=b.dataset.p!=='ppl'; }));
 window.addEventListener('storage',e=>{ if(e.key===SK||e.key===EK||e.key===TK){ fillPeople(); drawList(); if(!$('pReview').hidden)renderReview(); if(CK) analyze(); } });
 fillPeople(); setK('nh'); drawList();
