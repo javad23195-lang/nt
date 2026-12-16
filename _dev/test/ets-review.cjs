@@ -30,5 +30,16 @@ for(const [i,d] of [10,25,30].entries()){
 ok(!etsPending(list,state,cal),'closed');
 ok(etsPending(list,{start:'1405/08'},cal).offset===-1,'carry');
 ok(etsCalendar(new Date('2026-12-14T20:31:00Z')).today.day===24,'midnight');
+const rec={excluded:['b'],checks:{'p:b':[true]}};
+const sample={rounds:{'1405/09#0':rec}};
+const current=()=>etsStatus(list,sample,cal,0,0);
+ok(current().left===1,'exclude from total');
+ok(etsStatus(list,sample,cal,0,1).rows.length===2,'next round unchanged');
+rec.excluded.push('a');
+ok(etsPending(list,sample,cal).slot===1,'skip empty');
+rec.excluded=[];
+ok(current().rows[1].checks[0],'restore checks');
+rec.people=[list[0]];
+ok(current().rows.length===1,'archive stays fixed');
 return count;`);
 console.log(run(),'ETS checks passed');
