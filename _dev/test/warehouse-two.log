@@ -1,4 +1,4 @@
-50659942126 5907811d1d94c04314d43ce7ab62ea693773e445
+50661274721 adc9ca5182085b686a242b6fd32e15033ded8316
 CHECK joined anbar
 CHECK joined pm
 CHECK distinct sessions
@@ -11,10 +11,33 @@ CHECK local code on both items
 CHECK no early voucher
 CHECK code received by warehouse
 CHECK both lines visible in warehouse after reload
-CHECK preselected 0
-CHECK remaining after single click 2
+CHECK one action for batch
+CHECK no preselection
+CHECK single click cleared both items without selection
 CHECK voucher recorded on both
 CHECK voucher synced back
 CHECK both queues empty
 CHECK both records retained after reload
-CHECK history visible rows 2
+CHECK two history rows
+CHECK joined anbar
+CHECK joined pm
+CHECK distinct sessions
+CHECK separate views
+CHECK offline one batch two items
+CHECK no remote rows offline
+CHECK same two items received
+CHECK one visible sheet after reload
+CHECK local code on both items
+CHECK no early voucher
+CHECK code received by warehouse
+CHECK both lines visible in warehouse after reload
+CHECK one action for batch
+CHECK no preselection
+CHECK partial keeps second item pending
+CHECK partial received
+CHECK partial survives reload
+CHECK voucher recorded on both
+CHECK voucher synced back
+CHECK both queues empty
+CHECK both records retained after reload
+CHECK two history rows
