@@ -18,6 +18,7 @@ jobs:
           npm install --prefix /tmp/wh --ignore-scripts playwright@1.51.1
           export NODE_PATH=/tmp/wh/node_modules CHROMIUM=$(which google-chrome)
           node _dev/test/warehouse-two.cjs 2>&1 | tee /tmp/result
+          PARTIAL=1 node _dev/test/warehouse-two.cjs 2>&1 | tee -a /tmp/result
         shell: bash
       - uses: actions/checkout@v4
         if: always()

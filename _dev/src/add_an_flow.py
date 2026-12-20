@@ -354,24 +354,51 @@ function voucherDraw(){
   const box=$('voucher');
   box.hidden=!canW()||!keeper();
   if(box.hidden) return;
-  const rows=outRows.filter(r=>r.batch&&r.doc&&r.doc!==r.voucherDoc);
-  box.innerHTML='<h2>آماده صدور حواله</h2>'+rows.map(r=>`<div class="line305">
+  const groups=new Map();
+  for(const r of outRows){
+    if(!r.batch||!r.doc||r.back||r.doc===r.voucherDoc)continue;
+    const k=JSON.stringify([r.batch,r.doc]);
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(r);
+  }
+  box.innerHTML='<h2>آماده صدور حواله</h2>';
+  if(!groups.size)box.insertAdjacentText('beforeend','برگه‌ای منتظر صدور حواله نیست.');
+  for(const rows of groups.values()){
+    const section=document.createElement('section');
+    section.dataset.voucherGroup='';
+    const batch=rows[0].batch,doc=rows[0].doc;
+    section.innerHTML=rows.map(r=>`<div class="line305">
     <label><input type="checkbox" data-issue="${esc(r.id)}" value="${esc(r.doc)}"> ${esc(r.dev)} · ${fa(r.date)}<br>
     ${esc(r.item)} · ${fa(r.qty)} ${esc(uOf(r))}</label>
-    <button data-code="${esc(r.doc)}">${r.svc?'کد تعویض روغن':'شماره درخواست'} ${esc(fa(r.doc))} · کپی</button></div>`).join('')
-    +(rows.length?'<button class="qgo" data-issued>حواله اقلام انتخاب‌شده صادر شد</button>':'برگه‌ای منتظر صدور حواله نیست.');
+    <button data-code="${esc(r.doc)}">${r.svc?'کد تعویض روغن':'شماره درخواست'} ${esc(fa(r.doc))} · کپی</button></div>`).join('')+
+      '<small>برای حواله بخشی از برگه، فقط همان اقلام را انتخاب کنید.</small>'+
+      '<button class="qgo" data-issued>حواله را کشیدم</button>';
+    const button=section.querySelector('[data-issued]');
+    const inputs=[...section.querySelectorAll('[data-issue]')];
+    const picked=()=>inputs.filter(el=>el.checked);
+    section.onchange=()=>{
+      const n=picked().length;
+      button.textContent=n?'تأیید حواله '+fa(n)+' قلم انتخاب‌شده':'حواله را کشیدم';
+    };
+    button.onclick=()=>{
+      if(!section.isConnected||!canW()||!keeper()||button.disabled)return;
+      const selected=picked();
+      const targets=selected.length?selected:inputs;
+      const current=outRows.filter(r=>r.batch===batch&&r.doc===doc&&!r.back&&r.voucherDoc!==doc);
+      const matches=targets.map(el=>current.find(r=>String(r.id)===el.dataset.issue));
+      if(current.length!==inputs.length||matches.some(r=>!r)||new Set(matches).size!==targets.length){
+        voucherDraw();return say('برگه تغییر کرده است. دوباره بررسی کنید.',true);
+      }
+      button.disabled=true;
+      for(const r of matches)Object.assign(r,{voucherDoc:r.doc,voucherAt:todayKey(),voucherBy:me()});
+      render();
+    };
+    box.appendChild(section);
+  }
 }
 $('voucher').onclick=async e=>{
-  const b=e.target.closest('button');
-  if(!b||!canW()||!keeper()) return;
-  if(b.dataset.code) return say(await copyAll(b.dataset.code)?'کپی شد':'کپی نشد');
-  const selected=[...$('voucher').querySelectorAll('[data-issue]:checked')];
-  if(!selected.length) return say('اقلام حواله را انتخاب کنید',true);
-  for(const el of selected){
-    const r=outRows.find(x=>x.id===el.dataset.issue&&x.doc===el.value);
-    if(r) Object.assign(r,{voucherDoc:r.doc,voucherAt:todayKey(),voucherBy:me()});
-  }
-  render();
+  const b=e.target.closest('button[data-code]');
+  if(b&&canW()&&keeper())say(await copyAll(b.dataset.code)?'کپی شد':'کپی نشد');
 };
 let lastMode;
 window.warehouseView=open=>{

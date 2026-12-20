@@ -108,12 +108,20 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   w=await view(wh,true);
   const picks=w.locator('[data-issue][value="00123"]'), issue=w.locator('[data-issued]');
   check(await picks.count()===2&&await issue.isVisible(),'both lines visible in warehouse after reload');
-  log('preselected '+await w.locator('[data-issue]:checked').count());
-  await issue.click();await sleep(350);
-  log('remaining after single click '+await picks.count());
-  if(await picks.count()){
-    for(const el of await picks.all())await el.check();
+  check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم','one action for batch');
+  check(await w.locator('[data-issue]:checked').count()===0,'no preselection');
+  if(process.env.PARTIAL==='1'){
+    const id=await picks.first().getAttribute('data-issue');
+    await picks.first().check();await issue.click();
+    const partial=a=>coded(a)&&a.every(x=>x.id===id?x.voucherDoc==='00123':!x.voucherDoc);
+    check(partial(await rows(wh))&&await picks.count()===1,'partial keeps second item pending');
+    await refresh(wh);await until(pm,partial,'partial received');
+    w=await view(wh,true);
+    check(await w.locator('[data-issue]').count()===1,'partial survives reload');
+    await w.locator('[data-issued]').click();
+  }else{
     await issue.click();
+    check(await picks.count()===0,'single click cleared both items without selection');
   }
   const finished=a=>coded(a)&&a.every(x=>x.voucherDoc==='00123');
   check(finished(await rows(wh)),'voucher recorded on both');
@@ -121,6 +129,6 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   w=await view(wh,true);j=await view(pm,true);
   check(!await w.locator('[data-issue]').count()&&!await j.locator('.sheet305').count(),'both queues empty');
   check(finished(await rows(wh))&&finished(await rows(pm)),'both records retained after reload');
-  log('history visible rows '+await w.locator('#mnList .mn').count());
+  check(await w.locator('#mnList .mn').count()===2,'two history rows');
   await br.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
