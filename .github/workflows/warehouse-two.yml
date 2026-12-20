@@ -1,0 +1,33 @@
+name: Two session warehouse test
+on:
+  push:
+    branches: [maintenance/yard-shift-two-users]
+    paths: ['_dev/test/warehouse-two.cjs', '.github/workflows/warehouse-two.yml']
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          bash _dev/build.sh
+          npm install --prefix /tmp/wh --ignore-scripts playwright@1.51.1
+          export NODE_PATH=/tmp/wh/node_modules CHROMIUM=$(which google-chrome)
+          node _dev/test/warehouse-two.cjs 2>&1 | tee /tmp/result
+        shell: bash
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          path: note
+      - if: always()
+        run: |
+          cd note
+          echo "$GITHUB_RUN_ID $GITHUB_SHA" > _dev/test/warehouse-two.log
+          grep '^CHECK ' /tmp/result >> _dev/test/warehouse-two.log || true
+          git add -f _dev/test/warehouse-two.log
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m 'Record sandbox checks'
+          git push origin HEAD:refs/heads/maintenance/yard-shift-two-users
