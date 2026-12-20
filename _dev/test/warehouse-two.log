@@ -1,0 +1,20 @@
+50659942126 5907811d1d94c04314d43ce7ab62ea693773e445
+CHECK joined anbar
+CHECK joined pm
+CHECK distinct sessions
+CHECK separate views
+CHECK offline one batch two items
+CHECK no remote rows offline
+CHECK same two items received
+CHECK one visible sheet after reload
+CHECK local code on both items
+CHECK no early voucher
+CHECK code received by warehouse
+CHECK both lines visible in warehouse after reload
+CHECK preselected 0
+CHECK remaining after single click 2
+CHECK voucher recorded on both
+CHECK voucher synced back
+CHECK both queues empty
+CHECK both records retained after reload
+CHECK history visible rows 2
