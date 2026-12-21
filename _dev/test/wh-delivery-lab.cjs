@@ -8,10 +8,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const g=t=>p.find(x=>x.type===t).value; return {s:`${g('year')}/${g('month')}/${g('day')}`,y:+g('year'),m:+g('month'),d:+g('day')}; })();
 (async()=>{
   const {S,srv}=make(); await new Promise(r=>srv.listen(0,r)); const P2=srv.address().port;
-  const web=http.createServer((q,r)=>{ r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); r.end(HTML); }); await new Promise(r=>web.listen(0,r)); const P1=web.address().port;
+  const cached=process.env.CACHED==='1';
+  const web=http.createServer((q,r)=>{
+    if(q.url==='/nt/sw.js'){r.writeHead(200,{'Content-Type':'application/javascript'});r.end(fs.readFileSync('sw.js'));return}
+    if(!q.url.includes('.html')){r.writeHead(404);r.end();return}
+    r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); r.end(HTML); }); await new Promise(r=>web.listen(0,r)); const P1=web.address().port;
   const raw=http.createServer((q,r)=>{ const f=S.file(); if(!f){ r.writeHead(404,{'Access-Control-Allow-Origin':'*'}); r.end(); return; }
     r.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':'text/plain; charset=utf-8'}); r.end(f); }); await new Promise(r=>raw.listen(0,r)); const P3=raw.address().port;
-  const URL1=`http://localhost:${P1}/nt/s.html`;
+  const URL1=`http://localhost:${P1}/nt/${encodeURIComponent("سامانه-نت.html")}`;
   const br=await chromium.launch({executablePath:process.env.CHROMIUM||undefined});
   const TT={deb:300,gap:500,maxWait:2000,tick:200,poll:1500,pollW:800,busy:1500,maxDefer:8000,refocus:0,retry:1000,squash:30,seen:4000,seenMin:300};
   async function ctx(seed,vp,T,url){
@@ -90,16 +94,20 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     for(const p of [wh,pm])console.log('DEBUG',await p.evaluate(()=>[navigator.onLine,ntSync.state(),window.notices.map(n=>n.title),localStorage.getItem('nt_wh_receipts_v1')]),p.errs.slice(-2),await fr(p).locator('#whDelivery').textContent({timeout:500}).catch(()=>'-'));
     throw Error(msg)
   }log(msg)};
-  const reloadMode=process.env.PARTIAL==='1';
+  const reloadMode=process.env.PARTIAL==='1'||cached;
+  if(cached)for(const p of [wh,pm]){
+    await p.evaluate(async()=>{await navigator.serviceWorker.register('/nt/sw.js');await navigator.serviceWorker.ready});
+    await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:9000});
+  }
   const connection=async (p,down)=>{
-    if(reloadMode)p.context().transportDown=down;
+    if(reloadMode&&!cached)p.context().transportDown=down;
     else await p.context().setOffline(down);
   };
-  log(reloadMode?'transport outage with app reload':'browser offline with automatic reconnect');
+  log(cached?'offline cached shell via repository sw.js':reloadMode?'transport outage with app reload':'browser offline with automatic reconnect');
   const offlineReload=async p=>{
     // The local shell remains reachable, while both sync routes are blocked.
     if(!reloadMode)return fr(p);
-    await p.reload();await settle(p);
+    const response=await p.reload();if(cached)check(response.fromServiceWorker(),'offline reload from actual service worker');await settle(p);
     const f=await view(p);await status(p,offline);return f;
   };
   const count=p=>p.evaluate(()=>whAlerts.settings(ntSync.mySec()==='pm'?'net':'wh').history.filter(x=>['منتظر ثبت در سندپرداز','آماده صدور حواله'].includes(x.title)).length);
