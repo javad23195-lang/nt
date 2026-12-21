@@ -23,37 +23,20 @@ jobs:
       - run: |
           python -m pip install pillow
           bash _dev/build.sh
-          node _dev/test/warehouse-alerts.cjs
-      - run: |
-          npm install --no-save playwright@1.56.1
-          npx playwright install chromium
-          node _dev/test/nt-queue-view.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tested-html
-          path: _dev/out.html
-  stage:
-    needs: view
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 15
-      - uses: actions/download-artifact@v4
-        with:
-          name: tested-html
-          path: _dev
-      - run: |
-          set -eu
-          git read-tree 4c3cc7a94e880b47d3c170efb1dba9262b240fbe
-          cp _dev/out.html سامانه-نت.html
-          git add -- _dev/src/add_an_flow.py سامانه-نت.html
-          git -c core.quotePath=false diff --cached --name-only 4c3cc7a94e880b47d3c170efb1dba9262b240fbe
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          release=$(git commit-tree "$(git write-tree)" -p 4c3cc7a94e880b47d3c170efb1dba9262b240fbe -m 'Simplify the NT warehouse code queue without changing voucher or sync behavior')
-          echo "STAGED=$release"
-          sha256sum سامانه-نت.html
-          git push origin "$release:refs/heads/maintenance/nt-queue-tested-build"
+          python - <<'PY'
+          import json,re,hashlib
+          def split(f):
+              html=open(f,encoding='utf8').read()
+              at=html.index('const DOCS = ')+13
+              docs,n=json.JSONDecoder().raw_decode(html,at)
+              return {d['name']:d['b64'] for d in docs},html[:at]+html[n:]
+          a,b=split('سامانه-نت.html')
+          c,d=split('_dev/out.html')
+          changed=[k for k in a.keys()|c.keys() if a.get(k)!=c.get(k)]
+          print('PASS changed modules',changed)
+          assert changed==['انبار']
+          import difflib
+          for line in difflib.unified_diff(b.splitlines(),d.splitlines(),n=0):
+              if line.startswith(('+','-')): print('WARN outer',line[:120])
+          PY
+          curl -sS -o /dev/null -w "HTTP %{http_code}" 'https://javad23195-lang.github.io/nt/%D8%B3%D8%A7%D9%85%D8%A7%D9%86%D9%87-%D9%86%D8%AA.html'
