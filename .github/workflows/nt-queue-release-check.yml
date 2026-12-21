@@ -1,0 +1,59 @@
+name: Check NT release
+on:
+  push:
+    branches: [maintenance/nt-queue-release-check]
+    paths: ['.github/workflows/nt-queue-release-check.yml']
+permissions:
+  contents: read
+jobs:
+  view:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 15
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pillow
+          bash _dev/build.sh
+          node _dev/test/warehouse-alerts.cjs
+      - run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install chromium
+          node _dev/test/nt-queue-view.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-html
+          path: _dev/out.html
+  stage:
+    needs: view
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 15
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-html
+          path: _dev
+      - run: |
+          set -eu
+          git read-tree 4c3cc7a94e880b47d3c170efb1dba9262b240fbe
+          cp _dev/out.html سامانه-نت.html
+          git add -- _dev/src/add_an_flow.py سامانه-نت.html
+          git -c core.quotePath=false diff --cached --name-only 4c3cc7a94e880b47d3c170efb1dba9262b240fbe
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          release=$(git commit-tree "$(git write-tree)" -p 4c3cc7a94e880b47d3c170efb1dba9262b240fbe -m 'Simplify the NT warehouse code queue without changing voucher or sync behavior')
+          echo "STAGED=$release"
+          sha256sum سامانه-نت.html
+          git push origin "$release:refs/heads/maintenance/nt-queue-tested-build"
