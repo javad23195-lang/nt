@@ -342,7 +342,16 @@ function queueSummary(groups){
   follow=document.createElement('details');follow.id='ntFollow';
   follow.innerHTML='<summary>پیگیری و سوابق</summary><div></div>';
   card.append(follow);
+  follow.ontoggle=()=>{if(follow.open)queueTracking(follow)};
  }
+ queueTracking(follow);
+}
+window.addEventListener('storage',e=>{
+ if(e.key!=='ntsync_base_v1')return;
+ const follow=$('ntFollow');
+ if(follow?.open)queueTracking(follow);
+});
+function queueTracking(follow){
  const wait=new Map(),past=new Map(),unconfirmed=new Map();
  let synced=new Map();
  try{const base=S()?.baseGet?.();synced=new Map(JSON.parse(base?.nt_anbar_out_v1||'{}').rows.map(x=>[x.id,x]))}catch(e){}
@@ -355,12 +364,14 @@ function queueSummary(groups){
   if(!target.has(key))target.set(key,[]);
   target.get(key).push(r);
  }
- const block=(items,label,cls)=>[...items.values()].map(rows=>{
+ const block=(items,label,cls)=>[...items.entries()].map(([key,rows])=>{
   const r=rows[0];
-  return `<details class="${cls}"><summary>${esc(r.dev||'—')} · ${fa(rows.length)} قلم · ${label} · <bdi>${esc(fa(r.doc))}</bdi></summary><p>${esc(fa(r.date||''))} · <bdi>${esc(String(r.batch||r.id))}</bdi></p>${rows.map(x=>`<p>${esc(x.item||'')} · ${esc(fa(x.qty||''))} ${esc(uOf(x))}</p>`).join('')}</details>`;
+  return `<details class="${cls}" data-slip="${esc(key)}"><summary>${esc(r.dev||'—')} · ${fa(rows.length)} قلم · ${label} · <bdi>${esc(fa(r.doc))}</bdi></summary><p>${esc(fa(r.date||''))} · <bdi>${esc(String(r.batch||r.id))}</bdi></p>${rows.map(x=>`<p>${esc(x.item||'')} · ${esc(fa(x.qty||''))} ${esc(uOf(x))}</p>`).join('')}</details>`;
  }).join('');
  const panel=follow.lastElementChild;
+ const opened=new Set([...panel.querySelectorAll('details[open]')].map(d=>d.dataset.slip));
  panel.innerHTML=block(unconfirmed,'ارسال تأیید نشده','ntUnknown')+block(wait,'منتظر حوالهٔ نامی','ntWait')+block(past,'سوابق','ntPast')||'<p>سابقه‌ای نیست.</p>';
+ for(const d of panel.querySelectorAll('details'))if(opened.has(d.dataset.slip))d.open=true;
 }
 function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() && !keeper(); const compact=show && parent.ntWs?.cur==='nt'; queueMode(compact); card.hidden=!show; if(!show) return;
   const T0=todayKey(), P=outRows.filter(r=>anPend(r)&&!r.back).sort((a,b)=>String(a.date).localeCompare(String(b.date))), B=outRows.filter(r=>anPend(r)&&r.back);
