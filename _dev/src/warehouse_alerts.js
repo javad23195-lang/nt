@@ -92,7 +92,7 @@ function deliveryState(){
   const leg=row.doc?'codeSend':'slipSend',token=row[leg],from=row[leg+'From'];
   if(!token||!from)continue;
   const imported=sameDelivery(row,remote.get(row.id),leg);
-  const key=JSON.stringify([leg,token,row.id,from]);
+  const key=[leg,token,row.id,from].map(encodeURIComponent).join(':');
   const recipient=leg==='codeSend'?'wh':'net';
   if(c.role===recipient){
    if(imported&&from!==uid&&(!row.doc||!row.slipSendFrom||row.slipSendFrom===uid)&&!acks[key]){
