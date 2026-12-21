@@ -26,10 +26,10 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       window.NTSYNC_TEST={api,raw:rawu,T,private:!!(seed&&seed.__private)};
       if(seed && !localStorage.getItem('__seed')){ localStorage.setItem('__seed','1'); Object.keys(seed).forEach(k=>localStorage.setItem(k,seed[k])); }
     },[`http://localhost:${P2}`,`http://localhost:${P3}`,Object.assign({},TT,T||{}),seed||null]);
-    await c.route('**/*',r=>[P1,P2,P3].some(port=>r.request().url().startsWith('http://localhost:'+port+'/'))?r.continue():r.abort());
+    await c.route('**/*',r=>r.request().url()===URL1?r.fulfill({body:HTML,contentType:'text/html; charset=utf-8'}):[P1,P2,P3].some(port=>r.request().url().startsWith('http://localhost:'+port+'/'))?r.continue():r.abort());
     const p=await c.newPage();p.setDefaultTimeout(9000);
     p.dialogs=[]; p.on('dialog',d=>{ p.dialogs.push(d.type()+':'+d.message()); d.accept().catch(()=>{}); });
-    p.errs=[]; p.on('pageerror',e=>p.errs.push(String(e)));
+    p.errs=[];p.on('requestfailed',r=>{p.errs.push([r.method(),r.failure()?.errorText,r.resourceType()]);}); p.on('pageerror',e=>p.errs.push(String(e)));
     await p.goto(url||URL1); await p.waitForFunction(()=>window.ntSync);
     return p;
   }
@@ -87,13 +87,12 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   const rows=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('nt_anbar_out_v1')||'{}').rows||[]);
   const refresh=async p=>sleep(900);
   const expect=async(fn,msg)=>{if(!(await waitFor(fn,25000))){
-    for(const p of [wh,pm])console.log('DEBUG',await p.evaluate(()=>[ntSync.state(),window.notices.map(n=>n.title),localStorage.getItem('nt_wh_receipts_v1')]),p.errs.slice(-2),await fr(p).locator('#whDelivery').textContent({timeout:500}).catch(()=>'-'));
+    for(const p of [wh,pm])console.log('DEBUG',await p.evaluate(()=>[navigator.onLine,ntSync.state(),window.notices.map(n=>n.title),localStorage.getItem('nt_wh_receipts_v1')]),p.errs.slice(-2),await fr(p).locator('#whDelivery').textContent({timeout:500}).catch(()=>'-'));
     throw Error(msg)
   }log(msg)};
   const offlineReload=async p=>{
     // Serve only the cached HTML shell. Transport requests still fail while offline.
-    await p.route(URL1,r=>r.fulfill({body:HTML,contentType:'text/html; charset=utf-8'}));
-    await p.reload();await settle(p);await p.unroute(URL1);
+    await p.reload();await settle(p);
     const f=await view(p);await status(p,offline);return f;
   };
   const count=p=>p.evaluate(()=>whAlerts.settings(ntSync.mySec()==='pm'?'net':'wh').history.filter(x=>['منتظر ثبت در سندپرداز','آماده صدور حواله'].includes(x.title)).length);
