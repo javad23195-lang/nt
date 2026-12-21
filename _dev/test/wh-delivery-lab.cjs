@@ -26,7 +26,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       window.NTSYNC_TEST={api,raw:rawu,T,private:!!(seed&&seed.__private)};
       if(seed && !localStorage.getItem('__seed')){ localStorage.setItem('__seed','1'); Object.keys(seed).forEach(k=>localStorage.setItem(k,seed[k])); }
     },[`http://localhost:${P2}`,`http://localhost:${P3}`,Object.assign({},TT,T||{}),seed||null]);
-    await c.route('**/*',r=>r.request().url()===URL1?r.fulfill({body:HTML,contentType:'text/html; charset=utf-8'}):[P1,P2,P3].some(port=>r.request().url().startsWith('http://localhost:'+port+'/'))?r.continue():r.abort());
+    await c.route('**/*',r=>c.transportDown&&[P2,P3].some(port=>r.request().url().startsWith('http://localhost:'+port+'/'))?r.abort('internetdisconnected'):[P1,P2,P3].some(port=>r.request().url().startsWith('http://localhost:'+port+'/'))?r.continue():r.abort());
     const p=await c.newPage();p.setDefaultTimeout(9000);
     p.dialogs=[]; p.on('dialog',d=>{ p.dialogs.push(d.type()+':'+d.message()); d.accept().catch(()=>{}); });
     p.errs=[];p.on('requestfailed',r=>{p.errs.push([r.method(),r.failure()?.errorText,r.resourceType()]);}); p.on('pageerror',e=>p.errs.push(String(e)));
@@ -90,8 +90,15 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     for(const p of [wh,pm])console.log('DEBUG',await p.evaluate(()=>[navigator.onLine,ntSync.state(),window.notices.map(n=>n.title),localStorage.getItem('nt_wh_receipts_v1')]),p.errs.slice(-2),await fr(p).locator('#whDelivery').textContent({timeout:500}).catch(()=>'-'));
     throw Error(msg)
   }log(msg)};
+  const reloadMode=process.env.PARTIAL==='1';
+  const connection=async (p,down)=>{
+    if(reloadMode)p.context().transportDown=down;
+    else await p.context().setOffline(down);
+  };
+  log(reloadMode?'transport outage with app reload':'browser offline with automatic reconnect');
   const offlineReload=async p=>{
-    // Serve only the cached HTML shell. Transport requests still fail while offline.
+    // The local shell remains reachable, while both sync routes are blocked.
+    if(!reloadMode)return fr(p);
     await p.reload();await settle(p);
     const f=await view(p);await status(p,offline);return f;
   };
@@ -107,19 +114,19 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   for(const name of ['قطعه الف','قطعه ب']){
     await w.locator('#qItem').fill(name);await w.locator('#qQty').fill('2');await w.locator('#addLine').click();
   }
-  await wh.context().setOffline(true);
+  await connection(wh,true);
   await w.locator('#qGo').click();await sleep(1400);
   const first=await rows(wh), ids=a=>a.map(x=>x.id).sort().join('/');
   check(first.length===2&&first[0].batch&&first[0].batch===first[1].batch&&first[0].id!==first[1].id,'offline one batch two items');
   const same=a=>a.length===2&&ids(a)===ids(first)&&a.every(x=>x.batch===first[0].batch&&+x.qty===2);
   await refresh(pm);check(!(await rows(pm)).length,'no remote rows offline');
   await status(wh,offline);
-  w=await offlineReload(wh);check(same(await rows(wh)),'saved batch survives offline shell reload');
-  await pm.context().setOffline(true);
-  await wh.context().setOffline(false);
+  w=await offlineReload(wh);if(reloadMode)check(same(await rows(wh)),'saved batch survives sync outage and shell reload');
+  await connection(pm,true);
+  await connection(wh,false);
   await status(wh,pending);
   check(!await count(wh)&&!await count(pm),'no premature alert or receipt');
-  await pm.context().setOffline(false);
+  await connection(pm,false);
   await until(pm,same,'same two items received');
   await status(wh,arrival);
   await expect(async()=>await count(pm)===1,'notification to PM only');
@@ -129,24 +136,24 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   j=fr(pm);
   const sheet=j.locator('.sheet305');
   check(await sheet.count()===1&&await sheet.locator('[data-include]').count()===2,'one matching sheet after notice');
-  await pm.context().setOffline(true);
+  await connection(pm,true);
   await sheet.locator('[data-doc]').fill('۰۰۱۲۳');await sheet.locator('[data-ok]').click();await sleep(1400);
   const coded=a=>same(a)&&a.every(x=>x.doc==='00123');
   check(coded(await rows(pm)),'local code on both items');
   await refresh(wh);check(same(await rows(wh))&&(await rows(wh)).every(x=>!x.doc)&&!await w.locator('[data-issue]').count(),'no early voucher');
   await status(pm,offline);
-  j=await offlineReload(pm);check(coded(await rows(pm))&&!await j.locator('.sheet305').count(),'saved code survives offline reload without re-entry');
-  await wh.context().setOffline(true);
-  await pm.context().setOffline(false);
+  j=await offlineReload(pm);if(reloadMode)check(coded(await rows(pm))&&!await j.locator('.sheet305').count(),'saved code survives sync outage and shell reload without re-entry');
+  await connection(wh,true);
+  await connection(pm,false);
   await status(pm,pending);
   check(!await count(wh),'no code alert until warehouse imports');
-  await wh.context().setOffline(false);await until(wh,coded,'code received by warehouse');
+  await connection(wh,false);await until(wh,coded,'code received by warehouse');
   await status(pm,arrival);
   await expect(async()=>await count(wh)===1,'warehouse received one notice');
   await fr(wh).locator('.tab[data-p=stock]').click();await clickNotice(wh);
   await expect(async()=>await fr(wh).locator('[data-issued]').isVisible(),'notice returns to correct voucher');
-  await wh.context().setOffline(true);await wh.context().setOffline(false);
-  await pm.context().setOffline(true);await pm.context().setOffline(false);await sleep(3500);
+  await connection(wh,true);await connection(wh,false);
+  await connection(pm,true);await connection(pm,false);await sleep(3500);
   check(await count(pm)===1&&await count(wh)===1,'no duplicate after reconnect');
   w=await view(wh,true);
   const picks=w.locator('[data-issue][value="00123"]'), issue=w.locator('[data-issued]');
