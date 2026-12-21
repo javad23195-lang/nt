@@ -21,22 +21,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: |
-          python -m pip install pillow
-          bash _dev/build.sh
-          python - <<'PY'
-          import json,re,hashlib
-          def split(f):
-              html=open(f,encoding='utf8').read()
-              at=html.index('const DOCS = ')+13
-              docs,n=json.JSONDecoder().raw_decode(html,at)
-              return {d['name']:d['b64'] for d in docs},html[:at]+html[n:]
-          a,b=split('سامانه-نت.html')
-          c,d=split('_dev/out.html')
-          changed=[k for k in a.keys()|c.keys() if a.get(k)!=c.get(k)]
-          print('PASS changed modules',changed)
-          assert changed==['انبار']
-          import difflib
-          for line in difflib.unified_diff(b.splitlines(),d.splitlines(),n=0):
-              if line.startswith(('+','-')): print('WARN outer',line[:120])
-          PY
-          curl -sS -o /dev/null -w "HTTP %{http_code}" 'https://javad23195-lang.github.io/nt/%D8%B3%D8%A7%D9%85%D8%A7%D9%86%D9%87-%D9%86%D8%AA.html'
+          for round in $(seq 1 32); do
+            if curl -fsS --max-time 20 'https://javad23195-lang.github.io/nt/%D8%B3%D8%A7%D9%85%D8%A7%D9%86%D9%87-%D9%86%D8%AA.html?check='"${GITHUB_RUN_ID}-$round" -o _dev/out.html && echo '04b61d98de194cc76a69fb11dc54bdd8a28e1cf9d1e2d0ee3d185fc617b3c847  _dev/out.html' | sha256sum --check --status; then
+              echo 'LIVE exact release'
+              break
+            fi
+            sleep 7
+          done
+          echo '04b61d98de194cc76a69fb11dc54bdd8a28e1cf9d1e2d0ee3d185fc617b3c847  _dev/out.html' | sha256sum --check
+          sha256sum _dev/out.html
+          npm install --no-save playwright@1.56.1
+          npx playwright install chromium
+          node _dev/test/nt-queue-view.cjs
