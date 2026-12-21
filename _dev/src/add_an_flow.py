@@ -362,7 +362,7 @@ function queueSummary(groups){
  const panel=follow.lastElementChild;
  panel.innerHTML=block(unconfirmed,'ارسال تأیید نشده','ntUnknown')+block(wait,'منتظر حوالهٔ نامی','ntWait')+block(past,'سوابق','ntPast')||'<p>سابقه‌ای نیست.</p>';
 }
-function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() && !keeper(); const compact=show && P()?.ntWs?.cur==='nt'; queueMode(compact); card.hidden=!show; if(!show) return;
+function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() && !keeper(); const compact=show && parent.ntWs?.cur==='nt'; queueMode(compact); card.hidden=!show; if(!show) return;
   const T0=todayKey(), P=outRows.filter(r=>anPend(r)&&!r.back).sort((a,b)=>String(a.date).localeCompare(String(b.date))), B=outRows.filter(r=>anPend(r)&&r.back);
   const wf=wkFrom(), wk=outRows.filter(r=>r.doc&&r.docAt&&String(r.docAt)>=wf).length;
   const n=$('pdN'); n.textContent=P.length?fa(P.length):'✓'; n.className=P.length?'':'ok';
