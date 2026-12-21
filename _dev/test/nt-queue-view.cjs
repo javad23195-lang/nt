@@ -13,7 +13,7 @@ const html=Buffer.from(doc.b64,'base64').toString('utf8');
  await page.route('**/*',r=>r.request().url()==='http://localhost/test'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
  await page.addInitScript(role=>{
  window.ntWs={cur:role==='anbar'?'wh':'nt'};
- window.ntSync={mySec:()=>role,mySecs:()=>[role],myName:()=>'demo',canWriteTab:()=>role!=='read',canSee:()=>true,myDevs:()=>null};
+ window.ntSync={baseGet:()=>({nt_anbar_out_v1:JSON.stringify({rows:[{id:'d',batch:'sheetd',doc:'77'}]})}),mySec:()=>role,mySecs:()=>[role],myName:()=>'demo',canWriteTab:()=>role!=='read',canSee:()=>true,myDevs:()=>null};
  const rows=['a','b','c','d','e'].map((id,i)=>({id,dev:'نمونه',item:'قطعه '+id,qty:2,by:'demo',src:'q',batch:i<2?'sheetA':'sheet'+id,date:'1405/09/29',y:1405,m:9,d:29,doc:i>2?'77':'',voucherDoc:i===4?'77':''}));
  localStorage.setItem('nt_anbar_out_v1',JSON.stringify({rows}));
  },role);
