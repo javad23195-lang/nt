@@ -12,6 +12,23 @@ def rep(a,b,n=1):
     assert t.count(a)==n,(a[:70],t.count(a)); t=t.replace(a,b)
 
 CSS=r"""
+.ntQueue:not(.ntExpanded) .wrap>.tabs,
+.ntQueue:not(.ntExpanded) #pOut>:not(.anfw),
+.ntQueue:not(.ntExpanded) #pOut>.anfw>:not(#pdCard),
+.ntQueue:not(.ntExpanded) #pdCard>.sub,
+.ntQueue:not(.ntExpanded) #pdK,
+.ntQueue:not(.ntExpanded) #pdAll{display:none!important}
+#ntTools{font:inherit;padding:7px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.ntQueue #pdList details.sheet305,#ntFollow{background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:10px;margin:10px 0}
+.ntQueue .ntLine{display:grid;grid-template-columns:minmax(5em,auto) minmax(0,1fr) auto auto;gap:10px;align-items:center;cursor:pointer;list-style:none;overflow-wrap:anywhere}
+.ntLine::-webkit-details-marker{display:none}
+.ntLine bdi{font:12px monospace}
+.ntLine strong{padding:9px 12px;background:#09675e;color:white;border-radius:9px;font-size:14px}
+.ntLine small{font-size:13px}
+#ntFollow summary{cursor:pointer;padding:9px 2px;font-weight:bold}
+#ntFollow details{border-top:1px solid var(--rule);padding:4px}
+#ntFollow p{margin:6px;overflow-wrap:anywhere}
+@media(max-width:560px){.ntQueue .ntLine{grid-template-columns:minmax(0,1fr) auto;gap:4px}.ntLine strong{grid-column:2;grid-row:1/4;padding:9px 7px;font-size:12px}.ntLine>*:not(strong){grid-column:1}}
 /* ===== جریان مصرف: انباردار ← شما (add_an_flow.py) ===== */
 .anf{border:1px solid var(--rule);border-radius:14px;background:var(--steel);padding:14px;margin-bottom:12px}
 .anf h2{margin:0 0 2px;font-size:1rem;font-weight:900;display:flex;align-items:center;gap:8px}
@@ -288,7 +305,75 @@ const uOf=r=>{ try{ return unitOf(r)||''; }catch(e){ return r.u||''; } };
 const cOf=r=>{ try{ return codeOfItem(r.item)||rowCode(r)||''; }catch(e){ return r.code||''; } };
 const line=r=>[r.item, r.dev, 'مقدار '+(r.qty||'')+(uOf(r)?' '+uOf(r):''), cOf(r)?'کد '+cOf(r):''].filter(Boolean).join(' — ');
 let bkOpen='';
-function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() && !keeper(); card.hidden=!show; if(!show) return;
+// NT presentation only. Reuse the existing sheet, data attributes and delegated handlers.
+function queueMode(on){
+ const root=document.body;
+ if(on===root.classList.contains('ntQueue')) return;
+ root.classList.toggle('ntQueue',on);
+ root.classList.remove('ntExpanded');
+ if(!on){$('ntTools')?.remove();$('ntFollow')?.remove();return}
+ const btn=document.createElement('button');
+ btn.id='ntTools';btn.type='button';btn.textContent='منوی انبار';
+ btn.setAttribute('aria-expanded','false');
+ btn.onclick=()=>{
+  const full=root.classList.toggle('ntExpanded');
+  btn.textContent=full?'بازگشت به مصرف‌ها':'منوی انبار';
+  btn.setAttribute('aria-expanded',String(full));
+  if(!full)document.querySelector('.tab[data-p="out"]')?.click();
+ };
+ document.querySelector('.wrap>.nh').append(btn);
+}
+function queueSummary(groups){
+ const card=$('pdCard'), list=$('pdList');
+ $('pdT').firstChild.textContent='مصرف‌های منتظر ثبت کد ';
+ $('pdN').textContent=fa(groups.size);
+ const rowsByGroup=Array.from(groups.values());
+ list.querySelectorAll('.sheet305').forEach((sheet,i)=>{
+  const rows=rowsByGroup[i], r=rows[0], detail=document.createElement('details');
+  detail.className=sheet.className;
+  detail.innerHTML=`<summary class="ntLine"><bdi dir="ltr">${esc(String(r.batch||r.id))}</bdi><b>${esc(r.dev||'—')}</b><small>${fa(rows.length)} قلم</small><strong>باز کردن برگه</strong></summary>`;
+  while(sheet.firstChild)detail.append(sheet.firstChild);
+  sheet.replaceWith(detail);
+  if(rows.some(x=>x.id===bkOpen))detail.open=true;
+ });
+ if(!groups.size&&list.firstElementChild)list.firstElementChild.textContent='برگه‌ای در صف ثبت کد نیست.';
+ let follow=$('ntFollow');
+ if(!follow){
+  follow=document.createElement('details');follow.id='ntFollow';
+  follow.innerHTML='<summary>پیگیری و سوابق</summary><div></div>';
+  card.append(follow);
+  follow.ontoggle=()=>{if(follow.open)queueTracking(follow)};
+ }
+ queueTracking(follow);
+}
+window.addEventListener('storage',e=>{
+ if(e.key!=='ntsync_base_v1')return;
+ const follow=$('ntFollow');
+ if(follow?.open)queueTracking(follow);
+});
+function queueTracking(follow){
+ const wait=new Map(),past=new Map(),unconfirmed=new Map();
+ let synced=new Map();
+ try{const base=S()?.baseGet?.();synced=new Map(JSON.parse(base?.nt_anbar_out_v1||'{}').rows.map(x=>[x.id,x]))}catch(e){}
+ for(const r of outRows){
+  if(!r.doc||r.back)continue;
+  const remote=synced.get(r.id);
+  const target=(!r.batch||r.voucherDoc===r.doc)?past:
+   (remote?.doc===r.doc&&remote.batch===r.batch?wait:unconfirmed);
+  const key=JSON.stringify([slip(r),r.doc]);
+  if(!target.has(key))target.set(key,[]);
+  target.get(key).push(r);
+ }
+ const block=(items,label,cls)=>[...items.entries()].map(([key,rows])=>{
+  const r=rows[0];
+  return `<details class="${cls}" data-slip="${esc(key)}"><summary>${esc(r.dev||'—')} · ${fa(rows.length)} قلم · ${label} · <bdi>${esc(fa(r.doc))}</bdi></summary><p>${esc(fa(r.date||''))} · <bdi>${esc(String(r.batch||r.id))}</bdi></p>${rows.map(x=>`<p>${esc(x.item||'')} · ${esc(fa(x.qty||''))} ${esc(uOf(x))}</p>`).join('')}</details>`;
+ }).join('');
+ const panel=follow.lastElementChild;
+ const opened=new Set([...panel.querySelectorAll('details[open]')].map(d=>d.dataset.slip));
+ panel.innerHTML=block(unconfirmed,'ارسال تأیید نشده','ntUnknown')+block(wait,'منتظر حوالهٔ نامی','ntWait')+block(past,'سوابق','ntPast')||'<p>سابقه‌ای نیست.</p>';
+ for(const d of panel.querySelectorAll('details'))if(opened.has(d.dataset.slip))d.open=true;
+}
+function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() && !keeper(); const compact=show && parent.ntWs?.cur==='nt'; queueMode(compact); card.hidden=!show; if(!show) return;
   const T0=todayKey(), P=outRows.filter(r=>anPend(r)&&!r.back).sort((a,b)=>String(a.date).localeCompare(String(b.date))), B=outRows.filter(r=>anPend(r)&&r.back);
   const wf=wkFrom(), wk=outRows.filter(r=>r.doc&&r.docAt&&String(r.docAt)>=wf).length;
   const n=$('pdN'); n.textContent=P.length?fa(P.length):'✓'; n.className=P.length?'':'ok';
@@ -314,7 +399,9 @@ function pdDraw(){ const card=$('pdCard'); if(!card) return; const show=canW() &
   }).join('');
   $('pdList').innerHTML=(P.length?sheets:'<p class="sub" style="margin:8px 0 0">همه مصرف‌ها شماره سند دارند ✓</p>')
     +(B.length?`<span class="lb">برگشت خورده — منتظر انباردار (${fa(B.length)})</span>`+B.map(r=>`<div class="pd" data-id="${esc(r.id)}"><div class="h"><b>${esc(r.item||'')}<small>${esc(r.dev||'')} — ${esc(fa(r.qty||''))} ${esc(uOf(r))}</small></b><span class="pill n">برگشت</span></div><div class="bknote">${esc(r.back.t||'')}</div><div class="pdb"><button type="button" data-unbk>پس گرفتن برگشت</button></div></div>`).join(''):'')
-    +(P.length>1?`<button type="button" class="pdall" id="pdAll">کپی همه برای سندپرداز (${fa(P.length)} قلم)</button>`:''); }
+    +(P.length>1?`<button type="button" class="pdall" id="pdAll">کپی همه برای سندپرداز (${fa(P.length)} قلم)</button>`:'');
+  if(compact)queueSummary(groups);
+}
 function wkFrom(){ try{ const d=new Date(Date.now()-6*864e5), p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d), g=t=>p.find(x=>x.type===t).value; return g('year')+'/'+g('month')+'/'+g('day'); }catch(e){ return ''; } }
 function daysAgo(s){ try{ const a=okDate(s); if(!a) return ''; const p=x=>(x.y-1)*365+Math.floor((x.y-1)*8/33)+(x.m<=6?(x.m-1)*31:186+(x.m-7)*30)+x.d; return Math.max(0,p(okDate(todayKey()))-p(a)); }catch(e){ return ''; } }
 /* ---- ثبت‌های من ---- */
@@ -340,6 +427,10 @@ window.whAlertFocus=(stage,ids)=>{
  if(!scope||scope.hidden)return false;
  if(stage==='back'){alertTarget=ids[0];mnDraw()}
  const target=[...scope.querySelectorAll('[data-id],[data-issue]')].find(el=>ids.includes(el.dataset.id||el.dataset.issue));
+ if(target&&stage==='net'){
+  const detail=target.closest('details.sheet305');
+  if(detail)detail.open=true;
+ }
  if(!target||!target.getClientRects().length)return false;
  const row=target.closest('.line305')||target;
  row.scrollIntoView({block:'center'});row.tabIndex=-1;row.focus({preventScroll:true});
