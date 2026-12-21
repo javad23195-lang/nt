@@ -90,7 +90,13 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     for(const p of [wh,pm])console.log('DEBUG',await p.evaluate(()=>[ntSync.state(),window.notices.map(n=>n.title),localStorage.getItem('nt_wh_receipts_v1')]),p.errs.slice(-2),await fr(p).locator('#whDelivery').textContent({timeout:500}).catch(()=>'-'));
     throw Error(msg)
   }log(msg)};
-  const count=p=>p.evaluate(()=>notices.length);
+  const offlineReload=async p=>{
+    // Serve only the cached HTML shell. Transport requests still fail while offline.
+    await p.route(URL1,r=>r.fulfill({body:HTML,contentType:'text/html; charset=utf-8'}));
+    await p.reload();await settle(p);await p.unroute(URL1);
+    const f=await view(p);await status(p,offline);return f;
+  };
+  const count=p=>p.evaluate(()=>whAlerts.settings(ntSync.mySec()==='pm'?'net':'wh').history.filter(x=>['منتظر ثبت در سندپرداز','آماده صدور حواله'].includes(x.title)).length);
   const status=(p,txt)=>expect(async()=>await fr(p).locator('#whDelivery').filter({hasText:txt}).isVisible(),txt);
   const arrival='به دستگاه طرف مقابل رسید',offline='روی این دستگاه ذخیره شد؛ هنوز به طرف مقابل نرسیده',pending='در انتظار تأیید دریافت';
   for(const p of [wh,pm])await p.evaluate(async()=>{await whAlerts.toggle();notices.length=0});
@@ -109,6 +115,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   const same=a=>a.length===2&&ids(a)===ids(first)&&a.every(x=>x.batch===first[0].batch&&+x.qty===2);
   await refresh(pm);check(!(await rows(pm)).length,'no remote rows offline');
   await status(wh,offline);
+  w=await offlineReload(wh);check(same(await rows(wh)),'saved batch survives offline shell reload');
   await pm.context().setOffline(true);
   await wh.context().setOffline(false);
   await status(wh,pending);
@@ -122,13 +129,14 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   await expect(async()=>await fr(pm).locator('.sheet305[open] [data-doc]').isVisible(),'notice opens correct code sheet');
   j=fr(pm);
   const sheet=j.locator('.sheet305');
-  check(await sheet.count()===1&&await sheet.locator('[data-include]').count()===2,'one visible sheet after reload');
+  check(await sheet.count()===1&&await sheet.locator('[data-include]').count()===2,'one matching sheet after notice');
   await pm.context().setOffline(true);
   await sheet.locator('[data-doc]').fill('۰۰۱۲۳');await sheet.locator('[data-ok]').click();await sleep(1400);
   const coded=a=>same(a)&&a.every(x=>x.doc==='00123');
   check(coded(await rows(pm)),'local code on both items');
   await refresh(wh);check(same(await rows(wh))&&(await rows(wh)).every(x=>!x.doc)&&!await w.locator('[data-issue]').count(),'no early voucher');
   await status(pm,offline);
+  j=await offlineReload(pm);check(coded(await rows(pm))&&!await j.locator('.sheet305').count(),'saved code survives offline reload without re-entry');
   await wh.context().setOffline(true);
   await pm.context().setOffline(false);
   await status(pm,pending);
@@ -165,6 +173,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   w=await view(wh,true);j=await view(pm,true);
   check(!await w.locator('[data-issue]').count()&&!await j.locator('.sheet305').count(),'both queues empty');
   check(finished(await rows(wh))&&finished(await rows(pm)),'both records retained after reload');
+  check(await count(pm)===1&&await count(wh)===1,'no duplicate notices after close and reload');
   check(await w.locator('#mnList .mn').count()===2,'two history rows');
   await br.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
