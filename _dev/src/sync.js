@@ -26,7 +26,7 @@ const SKIP={nt_lasttab:1,nt_al_seen_v1:1,nt_backup_at:1,nt_alerts_v1:1,nt_ws_nt_
 /* کلیدهای محاسبه‌ای: ادغام نمی‌شوند؛ هر سیستم خودش دوباره می‌سازد */
 const CALC={nt_anbar_sum_v1:1,nt_fixed_done_v1:1};
 /* کلیدهایی که اختلافشان به کاربر گزارش نمی‌شود */
-const QUIET={nt_users_v1:1,nt_seen_v1:1};
+const QUIET={nt_wh_receipts_v1:1,nt_users_v1:1,nt_seen_v1:1};
 /* هر زبانه کدام اطلاعات را می‌نویسد (برای دسترسی محدود) */
 const TABKEYS={
   'امروز':['nt_today_todo_v1','nt_fixed_done_v1'],
@@ -102,6 +102,7 @@ const tabAcc=name=>{ const a=acl(); if(!a) return 'w'; if(name==='مدیریت' 
 /** این سیستم اجازه دارد این کلید را بنویسد؟ */
 function canWrite(k){
   if(mode()!=='w') return false;
+  if(k==='nt_wh_receipts_v1')return tabAcc('انبار')==='w';
   if(k===UKEY || k===LISTK) return isAdmin();
   if(k===SKEY || k===LKEY) return true;
   const a=acl(); if(!a) return true;
