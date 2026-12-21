@@ -1,0 +1,25 @@
+name: Warehouse receipt sandbox
+on:
+  push:
+    branches: [maintenance/warehouse-delivery-ack-lab]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install pillow
+          bash _dev/build.sh
+          node _dev/test/warehouse-alerts.cjs
+          npm install --no-save playwright@1.56.1
+          npx playwright install chromium
+          node _dev/test/wh-delivery-lab.cjs
+          PARTIAL=1 node _dev/test/wh-delivery-lab.cjs
