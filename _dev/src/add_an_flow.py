@@ -13,7 +13,7 @@ def rep(a,b,n=1):
 
 CSS=r"""
 .ntQueue:not(.ntExpanded) .wrap>.tabs,
-.ntQueue:not(.ntExpanded) #pOut>:not(.anfw),
+.ntQueue:not(.ntExpanded) #pOut>:not(.anfw):not(#whDelivery),
 .ntQueue:not(.ntExpanded) #pOut>.anfw>:not(#pdCard),
 .ntQueue:not(.ntExpanded) #pdCard>.sub,
 .ntQueue:not(.ntExpanded) #pdK,
@@ -261,7 +261,7 @@ function qSave(more){ if(!currentDraft())return; if(!canW()||!keeper()){ qMsg('�
     }
     const batch=uid();
     for(const row of staged){
-      Object.assign(row,{batch,dev,why:'مورد نیاز '+dev,date:dt.s,y:dt.y,m:dt.m,d:dt.d});
+      Object.assign(row,{slipSend:batch,slipSendFrom:S()?.cfg?.uid,batch,dev,why:'مورد نیاز '+dev,date:dt.s,y:dt.y,m:dt.m,d:dt.d});
       setTyp(row,qTyp);
       outRows.push(row);
     }
@@ -274,7 +274,8 @@ function qSave(more){ if(!currentDraft())return; if(!canW()||!keeper()){ qMsg('�
       return qMsg('ثبت نهایی تأیید نشد. پیش از تلاش دوباره، ثبت‌های من را بررسی کنید.','bad');
     }
     staged=[];drawStaged();persistDraft(true);
-  }else render();
+  }else{r.slipSend=uid();r.slipSendFrom=S()?.cfg?.uid;render()}
+  P()?.whAlerts?.updateDelivery?.();
   qMsg((r?'اصلاح شد: ':'ثبت شد: ')+dev+' · اعلام به نت پس از همگام‌سازی','ok'); finishEdit(); try{ $('qItem').focus(); }catch(e){} }
 function finishEdit(){
   qReset();
@@ -423,6 +424,7 @@ $('whAlertTest').onclick=()=>{$('whAlertStatus').textContent=parent.whAlerts.tes
 setInterval(updateAlertButton,6000);
 window.whAlertFocus=(stage,ids)=>{
  if(!canW()||(stage==='net')===keeper())return false;
+ document.querySelector('.tab[data-p="out"]')?.click();
  const scope=stage==='net'?$('pdCard'):stage==='wh'?$('voucher'):$('mnCard');
  if(!scope||scope.hidden)return false;
  if(stage==='back'){alertTarget=ids[0];mnDraw()}
@@ -445,24 +447,51 @@ function voucherDraw(){
   const box=$('voucher');
   box.hidden=!canW()||!keeper();
   if(box.hidden) return;
-  const rows=outRows.filter(r=>r.batch&&r.doc&&r.doc!==r.voucherDoc);
-  box.innerHTML='<h2>آماده صدور حواله</h2>'+rows.map(r=>`<div class="line305">
+  const groups=new Map();
+  for(const r of outRows){
+    if(!r.batch||!r.doc||r.back||r.doc===r.voucherDoc)continue;
+    const k=JSON.stringify([r.batch,r.doc]);
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(r);
+  }
+  box.innerHTML='<h2>آماده صدور حواله</h2>';
+  if(!groups.size)box.insertAdjacentText('beforeend','برگه‌ای منتظر صدور حواله نیست.');
+  for(const rows of groups.values()){
+    const section=document.createElement('section');
+    section.dataset.voucherGroup='';
+    const batch=rows[0].batch,doc=rows[0].doc;
+    section.innerHTML=rows.map(r=>`<div class="line305">
     <label><input type="checkbox" data-issue="${esc(r.id)}" value="${esc(r.doc)}"> ${esc(r.dev)} · ${fa(r.date)}<br>
     ${esc(r.item)} · ${fa(r.qty)} ${esc(uOf(r))}</label>
-    <button data-code="${esc(r.doc)}">${r.svc?'کد تعویض روغن':'شماره درخواست'} ${esc(fa(r.doc))} · کپی</button></div>`).join('')
-    +(rows.length?'<button class="qgo" data-issued>حواله اقلام انتخاب‌شده صادر شد</button>':'برگه‌ای منتظر صدور حواله نیست.');
+    <button data-code="${esc(r.doc)}">${r.svc?'کد تعویض روغن':'شماره درخواست'} ${esc(fa(r.doc))} · کپی</button></div>`).join('')+
+      '<small>برای حواله بخشی از برگه، فقط همان اقلام را انتخاب کنید.</small>'+
+      '<button class="qgo" data-issued>حواله را کشیدم</button>';
+    const button=section.querySelector('[data-issued]');
+    const inputs=[...section.querySelectorAll('[data-issue]')];
+    const picked=()=>inputs.filter(el=>el.checked);
+    section.onchange=()=>{
+      const n=picked().length;
+      button.textContent=n?'تأیید حواله '+fa(n)+' قلم انتخاب‌شده':'حواله را کشیدم';
+    };
+    button.onclick=()=>{
+      if(!section.isConnected||!canW()||!keeper()||button.disabled)return;
+      const selected=picked();
+      const targets=selected.length?selected:inputs;
+      const current=outRows.filter(r=>r.batch===batch&&r.doc===doc&&!r.back&&r.voucherDoc!==doc);
+      const matches=targets.map(el=>current.find(r=>String(r.id)===el.dataset.issue));
+      if(current.length!==inputs.length||matches.some(r=>!r)||new Set(matches).size!==targets.length){
+        voucherDraw();return say('برگه تغییر کرده است. دوباره بررسی کنید.',true);
+      }
+      button.disabled=true;
+      for(const r of matches)Object.assign(r,{voucherDoc:r.doc,voucherAt:todayKey(),voucherBy:me()});
+      render();
+    };
+    box.appendChild(section);
+  }
 }
 $('voucher').onclick=async e=>{
-  const b=e.target.closest('button');
-  if(!b||!canW()||!keeper()) return;
-  if(b.dataset.code) return say(await copyAll(b.dataset.code)?'کپی شد':'کپی نشد');
-  const selected=[...$('voucher').querySelectorAll('[data-issue]:checked')];
-  if(!selected.length) return say('اقلام حواله را انتخاب کنید',true);
-  for(const el of selected){
-    const r=outRows.find(x=>x.id===el.dataset.issue&&x.doc===el.value);
-    if(r) Object.assign(r,{voucherDoc:r.doc,voucherAt:todayKey(),voucherBy:me()});
-  }
-  render();
+  const b=e.target.closest('button[data-code]');
+  if(b&&canW()&&keeper())say(await copyAll(b.dataset.code)?'کپی شد':'کپی نشد');
 };
 let lastMode;
 window.warehouseView=open=>{
@@ -489,8 +518,9 @@ $('pdList').addEventListener('click',async e=>{ const b=e.target.closest('button
     const rows=[...sheet.querySelectorAll('[data-include]:checked')].map(el=>outRows.find(r=>r.id===el.closest('[data-id]').dataset.id));
     if(!rows.length||!v||!/^[-a-zA-Z0-9/.]+$/.test(v)) return say('قلم و شماره یا کد معتبر را مشخص کنید',true);
     if(rows.some(r=>!r||r.back||!anPend(r)||slip(r)!==slip(rows[0]))) return pdDraw();
-    for(const r of rows) Object.assign(r,{batch:r.batch||r.id,doc:v,docAt:todayKey(),docBy:me()});
-    render();say('ذخیره شد · اعلام به انبار پس از همگام‌سازی');return;
+    const codeSend=uid();
+    for(const r of rows) Object.assign(r,{codeSend,codeSendFrom:S()?.cfg?.uid,batch:r.batch||r.id,doc:v,docAt:todayKey(),docBy:me()});
+    render();P()?.whAlerts?.updateDelivery?.();say('ذخیره شد · اعلام به انبار پس از همگام‌سازی');return;
   }
   if(b.id==='pdAll'){ const P=outRows.filter(r=>anPend(r)&&!r.back); const ok=await copyAll(P.map(line).join('\n')); say(ok?fa(P.length)+' قلم کپی شد — در سندپرداز ثبت کنید':'کپی نشد',!ok); return; }
   const c=b.closest('[data-id]'); if(!c) return; const r=outRows.find(x=>x.id===c.dataset.id); if(!r) return;
@@ -518,6 +548,7 @@ $('stFile').addEventListener('change',async()=>{ const f=$('stFile').files&&$('s
   catch(e){ say(e&&e.message==='head'?'ستون «کد کالا» و «موجودی واحد اصلی» پیدا نشد؛ خروجی «موجودی کالا» سندپرداز را بدهید':'فایل خوانده نشد (برای بار اول اینترنت لازم است)',true); } });
 window.addEventListener('storage',e=>{ if(e.key==='nt_stock_v1'){ CAT=null; stAtDraw(); } });
 flowDraw();
+P()?.whAlerts?.updateDelivery?.();
 })();
 """
 k=t.rfind("</script></body></html>"); assert k>0
