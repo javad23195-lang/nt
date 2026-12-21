@@ -9,11 +9,12 @@ function queue(rows,role,mine,name){
   if(!r?.id||!mine(r.dev)||r.rep)continue;
   const doc=String(r.doc||'').trim();
   const stage=r.back?'back':doc&&r.batch&&doc!==String(r.voucherDoc||'')?'wh':!doc&&!(r.svc&&!r.batch)?'net':'';
+  if(stage==='wh'&&r.slipSendFrom&&r.slipSendFrom!==window.ntSync?.cfg?.uid)continue;
   if(!stage||(role==='net')!==(stage==='net')||(stage==='back'&&name&&r.by!==name))continue;
   const key=JSON.stringify([stage,r.batch||r.id,r.dev,r.date,!!r.svc]);
   if(!groups.has(key))groups.set(key,{key,stage,date:String(r.date||''),ids:[],revision:[]});
   const group=groups.get(key);
-  group.ids.push(r.id);group.revision.push(JSON.stringify([r.id,doc,r.back?.t||'',r.alertRevision||'']));
+  group.ids.push(r.id);group.revision.push(JSON.stringify([r.id,doc,r.back?.t||'',r.alertRevision||'',stage==='net'?r.slipSend||'':r.codeSend||'']));
  }
  return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -71,6 +72,71 @@ function notify(c,g,title,body,previewOnly=false){
   n.onclick=()=>{record('کلیک شد');n.close();if(g)openGroup(c,g.key)};
  }catch(e){record('خطای ساخت اعلان');if(previewOnly)throw e}
 }
+// Each leg has a new immutable dispatch id. Only a confirmed import can acknowledge it.
+const receiptKey='nt_wh_receipts_v1';
+function sameDelivery(a,b,leg){
+ return !!a&&!!b&&a.id===b.id&&a.batch===b.batch&&a[leg]===b[leg]&&
+   a[leg+'From']===b[leg+'From']&&a.dev===b.dev&&a.date===b.date&&a.item===b.item&&
+   String(a.qty)===String(b.qty)&&(leg!=='codeSend'||(a.doc&&a.doc===b.doc));
+}
+function deliveryState(){
+ const c=context(),sync=window.ntSync;
+ if(!c||!sync.baseGet)return [];
+ const uid=sync.cfg.uid,base=sync.baseGet()||{};
+ const local=JSON.parse(localStorage.getItem(storeKey)||'{}').rows||[];
+ const remote=new Map((JSON.parse(base[storeKey]||'{}').rows||[]).map(x=>[x.id,x]));
+ const confirmed=JSON.parse(base[receiptKey]||'{}'),acks=JSON.parse(localStorage.getItem(receiptKey)||'{}');
+ const groups=new Map();let changed=false;
+ for(const row of local){
+  if(!row.batch||row.rep||row.back||row.doc&&row.voucherDoc===row.doc||window.ntDept&&!ntDept.mine(row.dev))continue;
+  const leg=row.doc?'codeSend':'slipSend',token=row[leg],from=row[leg+'From'];
+  if(!token||!from)continue;
+  const imported=sameDelivery(row,remote.get(row.id),leg);
+  const key=JSON.stringify([leg,token,row.id,from]);
+  const recipient=leg==='codeSend'?'wh':'net';
+  if(c.role===recipient){
+   if(imported&&from!==uid&&(!row.doc||!row.slipSendFrom||row.slipSendFrom===uid)&&!acks[key]){
+    acks[key]=uid;changed=true;
+   }
+   continue;
+  }
+  if(from!==uid)continue;
+  const rank=!imported?0:confirmed[key]&&confirmed[key]!==uid&&(!row.doc||!row.slipSendFrom||confirmed[key]===row.slipSendFrom)?2:1;
+  const g=groups.get(token)||{label:row.dev+' · '+row.batch,rank:2};
+  g.rank=Math.min(g.rank,rank);groups.set(token,g);
+ }
+ if(changed){
+  localStorage.setItem(receiptKey,JSON.stringify(acks));
+  sync.touch([receiptKey]);
+ }
+ return [...groups.values()];
+}
+function updateDelivery(){
+ try{
+  const states=deliveryState();
+  if(typeof document==='undefined')return;
+  const i=DOCS.findIndex(d=>d.name==='انبار');
+  const doc=document.querySelectorAll('iframe')[i]?.contentDocument;
+  const pane=doc?.getElementById('pOut');
+  if(!pane)return;
+  let bar=doc.getElementById('whDelivery');
+  if(!states.length){bar?.remove();return}
+  if(!bar){
+   bar=doc.createElement('div');bar.id='whDelivery';bar.setAttribute('role','status');
+   bar.style.cssText='white-space:pre-line;padding:10px;margin:6px 0;border-radius:10px;font-size:14px;overflow-wrap:anywhere';
+   pane.prepend(bar);
+  }
+  const pending=states.filter(x=>x.rank<2);
+  const visible=pending.length?pending:states.slice(-1);
+  const message=visible.map(x=>x.label+' — '+['روی این دستگاه ذخیره شد؛ هنوز به طرف مقابل نرسیده','ارسال شد، در انتظار تأیید دریافت','به دستگاه طرف مقابل رسید'][x.rank]).join('\n');
+  if(bar.textContent!==message){
+   bar.textContent=message;bar.style.background=pending.length?'#fff1ce':'#dff4ed';bar.style.color=pending.length?'#754500':'#08584d';
+  }
+ }catch(e){console.warn('warehouse receipt unavailable',e.name)}
+}
+window.addEventListener('ntsyncphase',()=>{if(window.ntSync?.state?.().phase==='ok')updateDelivery()});
+window.addEventListener('storage',e=>{if(e.key===storeKey||e.key===receiptKey)updateDelivery()});
+setInterval(updateDelivery,3000);
 function check(){
  const c=context();if(!c||window.Notification?.permission!=='granted')return;
  const run=()=>{
@@ -100,6 +166,7 @@ function preview(c,title){
  }catch(e){return 'مرورگر نتوانست اعلان بسازد. مجوز اعلان سایت را بررسی کنید.'}
 }
 window.whAlerts={
+ updateDelivery,
  settings(role){
   const c=context();if(!c||c.role!==role)return null;
   return {prefs:prefs(c),history:historyFor(c),count:list(c).length,active:!!state(c)};
