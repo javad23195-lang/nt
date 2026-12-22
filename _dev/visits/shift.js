@@ -25,7 +25,60 @@ function draw(){
  const root=parent,go=root.labGo,day=root.labDay;
  const read=(k,f)=>JSON.parse(localStorage.getItem(k)||'null')||f;
  actions.replaceChildren(e('h3','نوبت شما'));
- const link=(text,fn)=>{const b=e('button',text+'  ‹');b.onclick=fn;actions.append(b)};
+ const link=(text,fn,target=actions)=>{const b=e('button',text+'  ‹');b.onclick=fn;target.append(b);return b};
+ let review=panel.querySelector('#checkStatus');
+ if(review)review.remove();
+ // Only synthetic fixtures label an owner. Never infer ownership from the author.
+ const route=(record,kind,id,label,open)=>{
+  const owner=record.labOwner;
+  if(owner&&owner!=='net')return;
+  if(!owner&&!review?.isConnected){
+   review=e('article','');review.id='checkStatus';
+   review.append(e('h3','بررسی وضعیت • مسئول نامشخص'));actions.after(review)
+  }
+  const b=link(label,open,owner?actions:review);
+  b.dataset.source=kind;b.dataset.ref=id
+ };
+ const allowed=dev=>dev&&(!root.ntDept||root.ntDept.mine(dev));
+ const inScope=tab=>!root.ntSync||root.ntSync.canSee(tab);
+ if(inScope('توقف شیفت'))for(const [key,r] of Object.entries(read('nt_tavaqof_v1',{}))){
+  const [date,shift]=key.split('|');
+  if(date>day||!['صبح','عصر','شب'].includes(shift))continue;
+  for(const x of r.stops||[]){
+   if(!x.id||!allowed(x.dev)||x.to||x.done||root.ntStops.clsOf(x.cause)!=='em')continue;
+   route(x,'stop',x.id,'پیگیری توقف باز • '+x.dev+' • '+x.cause+' • '+date+' '+(x.from||''),()=>go('توقف شیفت',w=>w.labStop?.(key,x.id)))
+  }
+ }
+ if(inScope('ثبت مشکلات'))for(const x of read('nt_moshkel_v1',{}).rows||[]){
+  if(!allowed(x.dev)||x.state==='بسته'||!['بحرانی','بالا'].includes(x.sev))continue;
+  if(x.y&&x.m&&x.d&&[x.y,String(x.m).padStart(2,'0'),String(x.d).padStart(2,'0')].join('/')>day)continue;
+  const key=x.caseRef||JSON.stringify([x.dev,x.y,x.m,x.d,x.sys,x.desc]);
+  route(x,'issue',key,'بررسی خرابی • '+x.dev+' • '+x.sev+' • '+x.desc,()=>{
+   root.ntIssueJump={dev:x.dev,key,at:Date.now()};go('ثبت مشکلات')
+  })
+ }
+ if(inScope('دفترچه قرائت')){
+  const readings=read('nt_daftar_v1',[]).filter(r=>r.date<=day);
+  for(const v of root.ntSvc.all(read('nt_svc_v1',[]),readings,day)){
+   const x=v.it;
+   if(!x.id||!allowed(x.dev)||x.done||x.ld>day||x.ti>day)continue;
+   const late=v.st==='r';
+   if(!late&&v.days!==0&&v.rem!==0)continue;
+   const action=v.tonly?'بازرسی':'پیگیری';
+   route(x,'service',x.id,action+(late?' سرویس عقب‌افتاده':' سرویس سررسید')+' • '+x.dev+' • '+x.name,()=>go('دفترچه قرائت',w=>{
+    const d=w.document,q=d.getElementById('q');
+    if(!q)return false;
+    if(q.value){q.value='';q.dispatchEvent(new w.Event('input',{bubbles:true}))}
+    const node=[...d.querySelectorAll('#list .sr[data-id]')].find(a=>a.dataset.id===String(x.id));
+    if(!node)return false;
+    if(node.closest('.dzh'))d.querySelector('.dzc[data-f="all"]')?.click();
+    const more=node.closest('details');if(more)more.open=true;
+    if(!node.getClientRects().length)return false;
+    node.tabIndex=-1;node.focus({preventScroll:true});node.scrollIntoView({block:'center'});
+    node.animate([{outline:'3px solid orange'},{outline:'3px solid transparent'}],2000);return true
+   }))
+  }
+ }
  const list=read('nt_anbar_out_v1',{}).rows||[];
  for(const g of root.labQueue(list,'net',()=>true,'').filter(x=>x.stage==='net')){
   const a=list.find(r=>r.id===g.ids[0]);

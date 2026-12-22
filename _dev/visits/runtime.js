@@ -3,9 +3,10 @@
  const h=new Date().getHours(),shift=h>=6&&h<14?'صبح':h>=14&&h<22?'عصر':'شب';
  const seed={
  nt_prog_v1:{[day]:{tasks:[{id:'P1',dev:'تست الف',prog:'بررسی صدا',done:false}],parts:[]}},
- nt_tavaqof_v1:{[day+'|'+shift]:{stops:[{id:'S1',dev:'تست الف',from:'07:10',cause:'تست باز'},{id:'S2',dev:'تست ب',from:'07:10',to:'07:40',cause:'تست بسته'}]}},
+ nt_tavaqof_v1:{[day+'|'+shift]:{stops:[{id:'S1',dev:'تست الف',from:'07:10',cause:'خرابی موتور',labOwner:'net'},{id:'S2',dev:'تست ب',from:'07:10',to:'07:40',cause:'خرابی برق',labOwner:'net'}]}},
  nt_anbar_out_v1:{rows:['A1','A2','B1'].map((id,j)=>({id,batch:id[0],dev:j===2?'تست ب':'تست الف',date:day,item:'کالای آزمایشی '+id,name:'کالا '+id,qty:1,unit:'عدد',code:'000'+j,doc:j===2?'TEST':'',by:'نمونه'}))},
- nt_svc_v1:[{id:'V1',dev:'تست الف',name:'فیلتر آزمایشی',unit:'ساعت',last:10,ld:'1400/01/01',months:1,every:100}],
+ nt_moshkel_v1:{rows:[{caseRef:'X1',dev:'تست ب',sys:'برق',desc:'ایراد آزمایشی مدار',state:'باز',sev:'بالا',y:1405,m:1,d:1}]},
+ nt_svc_v1:[{id:'V1',dev:'تست الف',name:'فیلتر آزمایشی',unit:'ساعت',last:10,ld:'1400/01/01',months:1,every:100},{id:'V2',dev:'تست الف',name:'سرویس آینده',ld:day,months:1,every:100,last:10,labOwner:'net'}],
  nt_staff_v1:[{id:'T01',name:'آزمایشی'}]
  };
  const raw=window.localStorage,prefix='NT-19-test:';
