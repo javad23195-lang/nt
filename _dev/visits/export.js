@@ -11,6 +11,12 @@ async function workbook(buf,index,items){
  }));
  ensure(h&&head&&norm(head.text)===norm(title(index)),'عنوان واحد در قالب مغایرت دارد. نسخه خالی اصلاح‌شده را انتخاب کنید');
  headers.forEach((v,k)=>ensure(norm(sh.getCell(h,c+k).text)===norm(v),'ستون نامعتبر '+v));
+ for(let j=h+1;j<=sh.rowCount;j++){
+ const val=k=>sh.getCell(j,c+k).text.trim(),d=val(0);
+ if(!d||/^[-*]+$/.test(d))continue;
+ const expected=date(d);
+ ensure((!val(1)||norm(val(1))===norm(expected.day))&&(!val(2)||norm(val(2))===norm(expected.month)),'روز یا ماه قالب با تاریخ ردیف '+j+' مغایرت دارد')
+ }
  const sample=sh.getRow(h+1);
  ensure(sample.cellCount>=c+8,'یک ردیف نمونه با قالب‌بندی لازم است');
  const styles=headers.map((_,k)=>sample.getCell(c+k).style);

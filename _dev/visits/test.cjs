@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await page.context().setOffline(true);
  await page.selectOption('[name=state]','نقص');await page.fill('[name=note]','آزمایشی');await page.fill('[name=due]','1405/09/20');
  await page.click('form button');await page.waitForSelector('#all button');
- await page.context().setOffline(false);await page.reload();await page.click('#all button');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nt-pilot-visits-v1'))[0].events.length),1);await page.context().setOffline(false);await page.reload();await page.click('#all button');
  await page.click('#result');assert.match(await page.inputValue('#draft'),/1405\/09\/20/);
  await page.fill('[name=at]','1405/09/20');await page.selectOption('[name=state]','تأیید');await page.click('form button');
  assert.equal(await page.locator('#all button').count(),0);
@@ -24,6 +24,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const book=new ExcelJS.Workbook(),sh=book.addWorksheet('Sheet1');
  sh.getCell('B1').value=title(j);
  headers.forEach((t,k)=>{sh.getCell(2,k+2).value=t;sh.getCell(3,k+2).value='OLD'});
+ sh.getCell('B3').value='1405/09/15';sh.getCell('C3').value='';sh.getCell('D3').value='آبان';
+ let mismatch=false;try{await workbook(await book.xlsx.writeBuffer(),j,[{...group[0],i:j}])}catch(e){mismatch=e.message.includes('روز یا ماه')}
+ ensure(mismatch,'wrong month');sh.getCell('D3').value='آذر';
  const bytes=await book.xlsx.writeBuffer();
  const out=await workbook(bytes,j,[{...group[0],i:j}]);
  const copy=new ExcelJS.Workbook();await copy.xlsx.load(out);

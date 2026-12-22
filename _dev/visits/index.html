@@ -55,6 +55,7 @@ function render(){
  for(const r of group){
  const box=el('article','');box.append(el('b',r.p+' | '+r.v));
  const paper=el('article',r.p+' | '+r.v+' — تاریخ واقعی .............');
+ if(r.events.length)paper.append(el('div',r.events.map(e=>[e.at,e.status,e.note,e.due].join(' ')).join(' | ')));
  paper.append(el('p','□ تأیید    □ نقص    □ عدم حضور    □ خارج از سرویس'),el('p','شرح و مهلت تعمیر ................................................................'),el('p','بازدید مجدد ........................... امضای نت ..................'));$('paper').append(paper);
  for(const e of r.events)box.append(el('div',[e.at,e.status,e.note,e.due].join(' ')));
  if(r.events.at(-1)?.status!=='تأیید'){
