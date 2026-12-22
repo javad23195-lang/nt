@@ -9,7 +9,7 @@ def read(f):return (p/f).read_text()
 def js(t):return '<script>'+t.replace('</script>',r'<\/script>')+'</script>'
 def fn(name):
  start=today.index('function '+name+'(')
- return today[start:today.index('\n}',start)+2]
+ return today[start:today.index('return out;',start)+11]+'}'
 # Compile only allowlisted parts of Today. Do not initialize live sync, PWA, login or backups.
 source=read('index.html')
 source=source.replace('<title>نت | بازدید پیمانکاران','<title>نت | امروز و بازدید')
@@ -39,11 +39,16 @@ const samples={
 };
 function LS(k){return samples[k]}
 """
-past=re.search(r'function svPast\(x\).*\n.*',today)[0]
+past=today.split('function svPast(x)',1)[1].split('const TI_I',1)[0]
+past='function svPast(x)'+past
 for f in ['exceljs.min.js','model.js','export.js']:
  code=read(f)
  if f=='export.js':code=code.rsplit('render()',1)[0]+live+svc+'\n'+stops+'\n'+past+'\n'+fn('svRows')+'\n'+read('dashboard.js')+'\nstartLab();'
  source=source.replace('<script src="'+f+'"></script>',js(code))
 source=source.replace('</html>',js(read('audit.js'))+'</html>')
 assert not re.search(r'(?<![a-zA-Z])nt-data\b',source), re.findall(r'.{0,30}nt-data.{0,30}',source)[:2]
+import subprocess
+for n,script in enumerate(re.findall('<script>(.*?)</script>',source,re.S)):
+ print('checking',n,len(script),flush=True)
+ subprocess.run(['node','--check'],input=script,text=True,check=True)
 (p/'preview.html').write_text(source)
