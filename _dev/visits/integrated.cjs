@@ -13,8 +13,9 @@ for(const width of [390,1280]){
  const home=await page.innerText('#home');
  console.log(home);assert(home.includes('بازدید امروز')&&!home.includes('موعد آینده')&&home.includes('توقف باز')&&home.includes('نمونه C'));
  assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth));
+ assert.equal(await page.locator('#stage #atList').count(),1);
  await page.screenshot({path:'today-'+width+'.png',fullPage:true});
- await page.locator('#home>details summary').click();await page.locator('#home>details button').first().click();assert(await page.isVisible('#source'));
+ await page.locator('#atList>details summary').click();await page.locator('#atList>details button').first().click();assert(await page.isVisible('#source'));
  await page.keyboard.press('Escape');
  await page.locator('#home button').filter({hasText:'بازدید امروز'}).first().click();assert(await page.isVisible('#list article'));
  assert((await page.innerText('#all')).includes('موعد آینده'));
@@ -47,14 +48,14 @@ await b.click('#refresh');await b.click('#vis');assert.equal(await b.locator('ar
 await a.context().setOffline(false);await a.waitForFunction(()=>!queue.length);
 await b.click('#refresh');await b.waitForSelector('article');assert(await b.isDisabled('#add'));
 const c=await make(editor,1280);await c.click('#vis');
-async function enter(p,name){await p.selectOption('[name=state]',name);await p.click('form button')}
+async function enter(p,name){await p.selectOption('[name=state]',name);await p.click('#list form button')}
 await c.context().setOffline(true);await enter(c,'عدم حضور');
 await enter(a,'عدم همکاری');await a.waitForFunction(()=>queue.length===0&&!busy);
 await c.context().setOffline(false);await c.waitForSelector('#conflict');
 await b.reload();await b.waitForFunction(()=>rows[0]?.events[0]?.status==='عدم همکاری');
 await a.reload();await a.waitForFunction(()=>rows[0]?.events.length===1);
 await a.click('#vis');await a.fill('[name=at]',await a.evaluate(()=>localDay()));await enter(a,'تأیید');await a.waitForFunction(()=>queue.length===0&&!busy);
-await b.reload();assert.deepEqual(await b.evaluate(()=>rows[0].events.map(e=>e.status)),['عدم همکاری','تأیید']);
+await b.reload();await b.waitForFunction(()=>rows[0]?.events.length===2);assert.deepEqual(await b.evaluate(()=>rows[0].events.map(e=>e.status)),['عدم همکاری','تأیید']);
 console.log('passed independent contexts, offline, roles, conflict and retained events')
 }finally{await browser.close()}
 })()

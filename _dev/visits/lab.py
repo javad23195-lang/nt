@@ -47,6 +47,19 @@ for f in ['exceljs.min.js','model.js','export.js']:
  source=source.replace('<script src="'+f+'"></script>',js(code))
 source=source.replace('</html>',js(read('audit.js'))+'</html>')
 assert not re.search(r'(?<![a-zA-Z])nt-data\b',source), re.findall(r'.{0,30}nt-data.{0,30}',source)[:2]
+# Mount the lab in the built app's tab row, stage and Today attention list.
+# No production script, default records, service worker or sync bootstrap is copied.
+def tag(doc,name):
+ return re.search(r'<div [^>]*id="'+name+r'"[^>]*>',doc)[0]
+tabs=tag(html,'tabs')
+stage=tag(html,'stage')
+attention=tag(today,'atList')
+styles=''.join(rule for rule in re.findall(r'[^{}]+\\{[^{}]+\\}',html.split('<body',1)[0]) if rule.strip().startswith(('.tabs{','.tabs button{','.tabrow{')) and 'url(' not in rule and '<' not in rule)
+source=source.replace('<header>', '<style>'+styles+' #tabs{display:flex;flex-wrap:wrap;gap:6px;overflow:visible;height:auto} #tabs button{width:auto;flex:1;background:#12675d;color:white} #tabs button.active{background:#12354a} #stage{height:auto;overflow:visible} #tabs button[hidden]{display:none}</style><header>').replace('</strong> ', '</strong><div class="tabrow">'+tabs).replace('<div id="net">','</div></div><div id="net">')
+source=source.replace('<div id="home"></div>',stage+'<div id="home">'+attention+'</div></div>').replace('</main><div class="paper"', '</main></div><div class="paper"')
+source=source.replace("const box=$('home');box.replaceChildren", "const box=$('atList');box.replaceChildren")
+source=source.replace("function route(home){","function route(home){$('today').classList.toggle('active',home);$('vis').classList.toggle('active',!home);")
+source=source.replace('id="today"', 'id="today" class="active"')
 import subprocess
 for n,script in enumerate(re.findall('<script>(.*?)</script>',source,re.S)):
  print('checking',n,len(script),flush=True)
