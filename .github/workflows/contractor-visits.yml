@@ -26,11 +26,21 @@ jobs:
           python3 -m http.server 8123 --bind 127.0.0.1 &
           sleep 1
           node test.cjs
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('index.html').read_text()
+          for f in ('model.js','export.js','exceljs.min.js'):
+              s=s.replace('<script src="'+f+'"></script>', '<script>'+Path(f).read_text().replace('</script>',r'<\/script>')+'</script>')
+          Path('preview.html').write_text(s)
+          PY
       - run: cp node_modules/exceljs/LICENSE LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: visits-preview
           path: |
+            _dev/visits/preview.html
+            _dev/visits/sample-*.pdf
+            _dev/visits/view-*.png
             _dev/visits/index.html
             _dev/visits/model.js
             _dev/visits/export.js
