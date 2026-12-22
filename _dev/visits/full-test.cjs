@@ -28,11 +28,31 @@ await frame(p,1).getByText('ویرایش کار',{exact:true}).first().waitFor({
 await show(p,0);await home.locator('#shiftLab button').filter({hasText:'بازدید امروز'}).first().click();
 await vis.locator('#list article').first().waitFor();
 console.log('passed real routes');
+await vis.locator('body').evaluate(async b=>{
+const w=b.ownerDocument.defaultView;
+for(let j=0;j<5;j++){
+ const plan=w.document.querySelector('#unit');plan.value=j;plan.dispatchEvent(new Event('change'));
+ const paper=w.document.querySelector('#paper'),headers=[...paper.querySelectorAll('th')].map(e=>e.textContent);
+ const expected=[6,7,3,2,1][j];
+ if(headers.length!==9||paper.querySelectorAll('tbody tr').length!==expected)throw Error('paper');
+ const buf=await w.workbook(j,[{i:j,v:'',p:'',events:[],when:w.localDay()}]);
+ const book=new w.ExcelJS.Workbook();await book.xlsx.load(buf);
+ const sheet=book.worksheets[0];
+ if(sheet.rowCount!==expected+2||sheet.pageSetup.orientation!=='landscape'||!headers.every((v,k)=>sheet.getCell(2,k+2).text===v))throw Error('xlsx mismatch');
+ const grid=w.previewGrid(sheet);if(grid.querySelectorAll('tr').length!==expected+2)throw Error('grid');
+}
+});
+console.log('passed 5 empty print and spreadsheet structures');
 await show(p,6);
 console.log('role',await p.evaluate(()=>[typeof ntWs,window.ntWs?.cur]));
 await p.evaluate(()=>{window.ntWs={cur:'wh'};frames[6].contentWindow.anFlowDraw()});
 await frame(p,6).locator('#qkCard').waitFor();
 assert.equal(await frame(p,6).locator('#voucher [data-issue]').count(),1);
+await frame(p,6).locator('#qItem').evaluate(e=>{e.value='TEST DRAFT';e.dispatchEvent(new Event('input',{bubbles:true}))});
+await p.reload();await p.waitForTimeout(600);await show(p,6);await p.evaluate(()=>{window.ntWs={cur:'wh'};frames[6].contentWindow.anFlowDraw()});
+assert.equal(await frame(p,6).locator('#qItem').inputValue(),'TEST DRAFT');
+assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('nt_anbar_out_v1')).rows.length),3);
+console.log('passed quick draft reload');
 await show(p,12);
 assert.equal(await p.evaluate(()=>frames[12].contentWindow.labETS().rows.length),1);
 await p.evaluate(()=>{

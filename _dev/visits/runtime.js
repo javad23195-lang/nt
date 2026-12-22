@@ -31,3 +31,5 @@
 const originalFetch=window.fetch.bind(window);
 window.fetch=(url,opts)=>location.origin==='http://127.0.0.1:18762'&&String(url)===location.origin+'/lab'?originalFetch(url,opts):Promise.reject(Error('offline lab'));
 window.open=()=>null;
+window.labLink=e=>{const a=e.target.closest?.('a[href]');if(a&&!/^(#|blob:|data:)/.test(a.getAttribute('href')))e.preventDefault()};
+document.addEventListener('click',labLink,true);

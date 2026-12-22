@@ -7,7 +7,7 @@ if(pos<13||!end)throw Error('DOCS');
 const docs=JSON.parse(raw.slice(pos,end));
 let shell=raw.slice(0,pos)+'__LAB_DOCS__'+raw.slice(end);
 const js=x=>'<script>'+x.replace(/<\/script>/gi,'<\\/script>')+'</script>';
-const isolate=js("Object.defineProperty(window,'localStorage',{value:parent.labStore});window.fetch=parent.fetch.bind(parent);window.open=()=>null;");
+const isolate=js("Object.defineProperty(window,'localStorage',{value:parent.labStore});window.fetch=parent.fetch.bind(parent);window.open=()=>null;document.addEventListener('click',parent.labLink,true);");
 function scrub(src){
  return src.replace(/مهندس گودرزی/g,'مسئول نمونه').replace(/(?:const|let|var)\s+(DATA|OILS|RULES_DEF|METERS)\s*=\s*(\{[^\n]*?\}|\[[^\n]*?\]);/g,(line,k,v)=>{
  let obj;try{obj=JSON.parse(v)}catch{return line}
@@ -36,7 +36,7 @@ v=v.replace("),key='nt-pilot-visits-v1';",");");
 v=v.slice(0,v.indexOf('let raw='))+'let i=0,s=localDay(),group=[];'+v.slice(v.indexOf("$('when').value=s;"));
 v=v.slice(0,v.indexOf('function save(next)'))+read('sync-lab.js').replaceAll("location.origin+'/lab'","parent.location.origin+'/lab'").replace("location.protocol==='http:'&&location.hostname","parent.location.protocol==='http:'&&parent.location.hostname")+v.slice(v.indexOf('units.forEach'));
 v=v.replace('<h2>','<button id="refresh">دریافت و ارسال</button><div id="net"></div><div id="conflict" hidden></div><h2>').replace(' • ذخیره در همین مرورگر','').replace('buildPaper();for', "notifyParent();$('add').disabled=role!=='editor';buildPaper();for").replace("if(r.events.at(-1)?.status!=='تأیید')","if(role==='editor'&&r.events.at(-1)?.status!=='تأیید')");
-v=v.replace('<script src="exceljs.min.js"></script>',()=>js(read('exceljs.min.js'))).replace('<script src="model.js"></script>',js(read('model.js'))).replace('<script src="export.js"></script>',()=>js(read('export.js').replace(/render\(\)\s*$/,'')+read('bridge.js')+'\nstartLab();')+js(read('audit.js').replace("$('visits').append(audit)","document.body.append(audit)")));
+v=v.replace('<script src="exceljs.min.js"></script>',()=>js(read('exceljs.min.js'))).replace('<script src="model.js"></script>',js(read('model.js'))).replace('<script src="export.js"></script>',()=>js(read('export.js').replace(/render\(\)\s*$/,'')+read('bridge.js')+'\nstartLab();')+js(read('audit-full.js').replace("$('visits').append(audit)","document.body.append(audit)")));
 docs.push({name:'بازدید پیمانکاران',color:'#116455',icon:'◷',b64:encode(isolate+v)});
 let j=0;
 shell=shell.replace(/<script>([\s\S]*?)<\/script>/g,(m,code)=>{
