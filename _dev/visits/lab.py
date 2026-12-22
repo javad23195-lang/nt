@@ -29,7 +29,7 @@ source=source.replace('<style>',"""<meta http-equiv="Content-Security-Policy" co
 header{margin-bottom:20px}dialog{border:none;border-radius:16px;max-width:90%}
 """)
 svc=Path('_dev/src/svc.js').read_text()
-stops=Path('_dev/src/stops.js').read_text().replace('localStorage.getItem(k)','JSON.stringify(LS(k))')
+stops=Path('_dev/src/stops.js').read_text().replace('localStorage.getItem(k)','JSON.stringify(samples[k])')
 live="""const K=localDay(),fa=String,ntIn=()=>true;
 const samples={
  nt_lab_slips:[{id:'D01',dev:'تست الف',parts:['قطعه ۱','قطعه ۲']},{id:'D02',dev:'تست ب',parts:['قطعه ۳'],code:'TEST'}],

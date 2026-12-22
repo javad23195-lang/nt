@@ -11,7 +11,7 @@ const make=async(url,width)=>{
 for(const width of [390,1280]){
  const page=await make('file://'+process.cwd()+'/preview.html',width);
  const home=await page.innerText('#home');
- assert(home.includes('بازدید امروز')&&!home.includes('موعد آینده')&&home.includes('توقف باز')&&home.includes('نمونه C'));
+ console.log(home);assert(home.includes('بازدید امروز')&&!home.includes('موعد آینده')&&home.includes('توقف باز')&&home.includes('نمونه C'));
  assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth));
  await page.screenshot({path:'today-'+width+'.png',fullPage:true});
  await page.locator('#home>details summary').click();await page.locator('#home>details button').first().click();assert(await page.isVisible('#source'));
