@@ -1,6 +1,6 @@
 function notifyParent(){
  const d=localDay();
- parent.labVisits=rows.map(r=>({id:r.id,v:r.v,due:dueNow(r,d),action:follow(r,d),today:r.events.filter(x=>x.at===d).map(x=>x.status).join('، ')}));
+ parent.labVisits=rows.map(r=>({id:r.id,v:r.v,due:role==='editor'&&dueNow(r,d),action:follow(r,d)}));
  parent.labNotify()
 }
 window.labOpen=id=>{const r=rows.find(x=>x.id===id);if(!r)return false;openPlan(r.i,r.when);$('visit-'+rows.indexOf(r)).scrollIntoView();return true};

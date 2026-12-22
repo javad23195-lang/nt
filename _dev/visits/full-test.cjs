@@ -21,13 +21,25 @@ console.log('DASH',text.slice(0,320));
 assert(!text.includes('موعد آینده')&&text.includes('بازدید امروز'));
 await home.locator('#shiftLab button').filter({hasText:'ثبت کد'}).first().click();
 await frame(p,6).locator('#pdList .sheet305').first().waitFor();
-await show(p,0);await home.locator('#shiftLab button').filter({hasText:'توقف باز'}).first().click();
-await frame(p,8).locator('#fSheet.on').waitFor();
-await show(p,0);await home.locator('#shiftReport summary').click();await home.locator('#shiftReport button').filter({hasText:'بررسی صدا'}).click();
-await frame(p,1).getByText('ویرایش کار',{exact:true}).first().waitFor({state:'attached'});
-await show(p,0);await home.locator('#shiftLab button').filter({hasText:'بازدید امروز'}).first().click();
+await show(p,0);
+assert(!/نوبت نامی|توقف باز|خلاصه آخر شیفت|گزارش پایان شیفت|نمودارها/.test(await home.locator('body').innerText()));
+assert.equal(await home.locator('#shiftReport').count(),0);
+assert.equal(await home.locator('#kpis').isVisible(),false);
+const day=frame(p,1);
+await home.locator('#shiftLab button').filter({hasText:'بررسی صدا'}).click();
+await day.getByText('ویرایش کار',{exact:true}).first().waitFor({state:'attached'});
+assert.equal(await day.locator('#shiftSummary').count(),1);
+await day.locator('#shiftSummary').evaluate(b=>b.click());
+const summary=day.locator('dialog[open] textarea');
+await summary.waitFor();const val=await summary.inputValue();
+assert(val.includes('بررسی صدا')&&val.includes('توقف‌های باز')&&!val.includes('تست بسته'));
+await day.locator('dialog[open] button').last().click();
+await show(p,9);await show(p,11);
+assert(await frame(p,11).locator('#kpis, #flCard, #atCard').count()>0);
+await show(p,0);
+await home.locator('#shiftLab button').filter({hasText:'بازدید امروز'}).first().click();
 await vis.locator('#list article').first().waitFor();
-console.log('passed real routes');
+console.log('passed single native summary, Today actions and real routes');
 await vis.locator('body').evaluate(async b=>{
 const w=b.ownerDocument.defaultView;
 for(let j=0;j<5;j++){
@@ -70,7 +82,7 @@ await v.locator('#list article').waitFor();
 await a.context().setOffline(false);
 await v.getByText(/دریافت از سرویس/).waitFor();
 for(const view of [read,other]){await view.locator('#refresh').click();await view.locator('#list article').waitFor()}
-assert(await read.locator('#add').isDisabled());
+assert(await read.locator('#add').isDisabled());assert.equal(await frame(b,0).locator('#shiftLab button').filter({hasText:'SAMPLE'}).count(),0);
 async function enter(view,value){await view.locator('[name=state]').selectOption(value);await view.locator('#list form button').click()}
 await c.context().setOffline(true);await enter(other,'عدم حضور');
 await enter(v,'عدم همکاری');await v.locator('#list').getByText(/عدم همکاری/).first().waitFor({state:'attached'});
