@@ -5,8 +5,13 @@ html=Path('_dev/out.html').read_text()
 docs=json.JSONDecoder().raw_decode(html.split("const DOCS = ",1)[1])[0]
 today=base64.b64decode(next(d['b64'] for d in docs if d['name']=='امروز')).decode()
 
-for d in docs+[dict(name="shell",b64=base64.b64encode(html[html.index("const DOCS = ")+13+json.JSONDecoder().raw_decode(html,html.index("const DOCS = ")+13)[1]-(html.index("const DOCS = ")+13):].encode()))]:
+for d in docs:
  s=base64.b64decode(d['b64']).decode()
- print("NAMES",d["name"],re.findall(r'(?:const|let|var)\s+(\w+)\s*=\s*(?=[\[\{][^;\n]{125})',s)[:35])
+ for k in re.finditer(r'(?:const|let|var)\s+(DATA|OILS|RULES_DEF|METERS|TPL|CBSRC|STAFF)\s*=\s*',s):
+  try:
+   obj,n=json.JSONDecoder().raw_decode(s,k.end())
+   print('STAT',d['name'],k[1],n-k.end(),type(obj).__name__,list(obj)[:16] if isinstance(obj,dict) and k[1]=='DATA' else '')
+  except:print('STAT',d['name'],k[1],'manual')
  if d['name'] in ['توقف شیفت','برنامه روزانه','انبار','تردد و اضافه‌کار','دفترچه قرائت']:
-  print('FUN',d['name'],[x for x in re.findall(r'function (\w+)\(',s) if re.search('show|open|edit|draw|render|^go|^load|ets',x,re.I)][:45])
+  print('HOOK',d['name'],re.findall(r'function (?:formOpen|beginEdit|showShift|showPane|etsStatus|etsPending|drawList|rShow)\(.*?\)[^{]*\{.{0,80}',s)[:10])
+  print('IDS',d['name'],[x for x in re.findall(r'id="([a-zA-Z0-9]+)"',s) if re.search('list|task|serv|svc|card|day|stop|staff|agen|part|date|tbl',x,re.I)][:40])
