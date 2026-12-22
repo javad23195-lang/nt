@@ -25,13 +25,13 @@ const draw=()=>{
  }}
  if(other.childElementCount>1)mine.append(other);
  for(const [key,r] of Object.entries(read('nt_tavaqof_v1',{})))for(const x of r.stops||[]){
- const open=()=>go('توقف شیفت',w=>{const b=w.document.querySelector('[data-ed="'+CSS.escape(x.id)+'"]');if(b)b.click();return true});
+ const open=()=>go('توقف شیفت',w=>w.labStop?.(key,x.id));
  const label=x.dev+' • '+(!x.to?'توقف باز از '+x.from:x.from+' تا '+x.to);
  if(!x.to)link(stops,label,open);
  if(key.startsWith(day+'|'))link(report,label,open)
  }
  for(const v of root.ntSvc.all(read('nt_svc_v1',[]),read('nt_daftar_v1',[]),day)){
- if(v.st==='r'||v.days===0||v.rem===0)link(due,v.it.dev+' • '+v.it.name,()=>go('دفترچه قرائت'))
+ if(v.st==='r'||v.days===0||v.rem===0)link(due,v.it.dev+' • '+v.it.name,()=>go('دفترچه قرائت',w=>{const c=[...w.document.querySelectorAll('#list .dev')].find(x=>x.textContent.includes(v.it.dev));if(!c)return false;c.scrollIntoView({block:'center'});c.style.outline='2px solid teal';return true}))
  }
  for(const r of root.labVisits){
  const open=()=>go('بازدید پیمانکاران',w=>w.labOpen?.(r.id));

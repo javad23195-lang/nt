@@ -9,13 +9,13 @@ let shell=raw.slice(0,pos)+'__LAB_DOCS__'+raw.slice(end);
 const js=x=>'<script>'+x.replace(/<\/script>/gi,'<\\/script>')+'</script>';
 const isolate=js("Object.defineProperty(window,'localStorage',{value:parent.labStore});window.fetch=parent.fetch.bind(parent);window.open=()=>null;");
 function scrub(src){
- return src.replace(/(?:const|let|var)\s+(DATA|OILS|RULES_DEF|METERS)\s*=\s*(\{[^\n]*?\}|\[[^\n]*?\]);/g,(line,k,v)=>{
+ return src.replace(/مهندس گودرزی/g,'مسئول نمونه').replace(/(?:const|let|var)\s+(DATA|OILS|RULES_DEF|METERS)\s*=\s*(\{[^\n]*?\}|\[[^\n]*?\]);/g,(line,k,v)=>{
  let obj;try{obj=JSON.parse(v)}catch{return line}
  if(k==='OILS')obj={svc:[],fil:{},fil2:{}};
  if(k==='METERS'||k==='RULES_DEF')obj=[];
  if(k==='DATA'){
  for(const name of ['dev','devs'])if(obj[name])obj[name]=['تست الف','تست ب'];
- for(const name of ['rep','sup','gsup','items','buy','req','apr','desc'])if(obj[name])obj[name]=[];
+ for(const name of ['rep','sup','gsup','items','buy','req','apr','desc','part','reasons'])if(obj[name])obj[name]=[];
  if(obj.d)obj.d=[{dev:'تست الف',unit:'ساعت',cur:'',date:'',cells:[]}];
  }
  return line.replace(v,JSON.stringify(obj))
@@ -26,6 +26,7 @@ for(const doc of docs){
  code=code.replace(/<head[^>]*>/i,x=>x+isolate);
  if(!code.includes(isolate))code=isolate+code;
  if(doc.name==='امروز')code+=js(read('shift.js'));
+ if(doc.name==='توقف شیفت')code=code.replace("function formOpen(id){","window.labStop=(k,id)=>{let [d,sh]=k.split('|');let x=new Date();for(let i=0;i<3660;i++){if(jKey(x)===d){gDate=x;shift=sh;render();formOpen(id);return true}x.setDate(x.getDate()-1)}return false};function formOpen(id){");
  if(doc.name==='برنامه روزانه')code=code.replace('function beginEdit(id){','window.beginEdit=beginEdit;function beginEdit(id){');
  if(doc.name==='تردد و اضافه‌کار')code=code.replace('function etsStatus(list','window.labETS=()=>etsStatus([{id:"T01",name:"نمونه"}],{},etsCalendar(),0,0);function etsStatus(list');
  doc.b64=encode(code)
@@ -35,11 +36,11 @@ v=v.replace("),key='nt-pilot-visits-v1';",");");
 v=v.slice(0,v.indexOf('let raw='))+'let i=0,s=localDay(),group=[];'+v.slice(v.indexOf("$('when').value=s;"));
 v=v.slice(0,v.indexOf('function save(next)'))+read('sync-lab.js').replaceAll("location.origin+'/lab'","parent.location.origin+'/lab'").replace("location.protocol==='http:'&&location.hostname","parent.location.protocol==='http:'&&parent.location.hostname")+v.slice(v.indexOf('units.forEach'));
 v=v.replace('<h2>','<button id="refresh">دریافت و ارسال</button><div id="net"></div><div id="conflict" hidden></div><h2>').replace(' • ذخیره در همین مرورگر','').replace('buildPaper();for', "notifyParent();$('add').disabled=role!=='editor';buildPaper();for").replace("if(r.events.at(-1)?.status!=='تأیید')","if(role==='editor'&&r.events.at(-1)?.status!=='تأیید')");
-v=v.replace('<script src="exceljs.min.js"></script>',()=>js(read('exceljs.min.js'))).replace('<script src="model.js"></script>',js(read('model.js'))).replace('<script src="export.js"></script>',()=>js(read('export.js').replace(/render\(\)\s*$/,'')+read('bridge.js')+'\nstartLab();')+js(read('audit.js')));
+v=v.replace('<script src="exceljs.min.js"></script>',()=>js(read('exceljs.min.js'))).replace('<script src="model.js"></script>',js(read('model.js'))).replace('<script src="export.js"></script>',()=>js(read('export.js').replace(/render\(\)\s*$/,'')+read('bridge.js')+'\nstartLab();')+js(read('audit.js').replace("$('visits').append(audit)","document.body.append(audit)")));
 docs.push({name:'بازدید پیمانکاران',color:'#116455',icon:'◷',b64:encode(isolate+v)});
 let j=0;
 shell=shell.replace(/<script>([\s\S]*?)<\/script>/g,(m,code)=>{
- j++;if([1,3,5,10].includes(j))return '';
+ j++;if(j===5)return js(read('../src/uicons.js'));if([1,3,10].includes(j))return '';
  if(j===4)code=code.replace('setTimeout(ntBoot,6000);','setTimeout(ntBoot,10);').replace('function show(i){','function show(i){if(i===0)setTimeout(labNotify,60);');
  if(j===12)code=code.slice(0,code.indexOf('/* Desktop notifications')>0?code.indexOf('/* Desktop notifications'):undefined);
  return js(scrub(code))
