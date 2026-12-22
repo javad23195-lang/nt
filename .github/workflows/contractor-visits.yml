@@ -1,0 +1,27 @@
+name: Contractor visits pilot
+on:
+  push:
+    branches: [maintenance/contractor-visits-pilot]
+permissions:
+  contents: read
+jobs:
+  visits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: _dev/visits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --ignore-scripts --no-save exceljs@4.4.0 playwright@1.56.1
+          cp node_modules/exceljs/dist/exceljs.min.js .
+          npx playwright install chromium
+          python3 -m http.server 8123 --bind 127.0.0.1 &
+          sleep 1
+          node test.cjs

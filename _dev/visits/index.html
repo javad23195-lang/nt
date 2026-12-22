@@ -1,0 +1,67 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نت | بازدید پیمانکاران</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.9 Tahoma,sans-serif;background:#f1f5f8;color:#183748;margin:4vw auto;max-width:970px;padding:12px}
+section,article{background:white;border:1px solid #dae4e9;border-radius:14px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;max-width:100%;padding:7px 10px;border:1px solid #bcd0d7;border-radius:8px;margin:4px 0;background:white;color:inherit}
+button{background:#09695e;color:white;cursor:pointer}textarea{width:100%}h2,h3{margin:0}small,output{color:#934410}summary{cursor:pointer}label{display:inline-block;max-width:100%}
+@media(max-width:600px){label,input,select,button{width:100%}}
+.paper{display:none}@media print{body{background:white;margin:0}body>*:not(.paper){display:none}.paper{display:block}article{break-inside:avoid}}
+</style>
+<h2>بازدید پیمانکاران</h2><small>آزمایشی • فقط داده ساختگی • ذخیره در همین مرورگر</small>
+<section><select id="unit" aria-label="برنامه"></select>
+<label>تاریخ برنامه <input id="when" dir="ltr" size="12" value="1405/09/15"></label>
+<button id="show">نمایش برنامه</button> <select id="past" aria-label="برنامه‌های ذخیره‌شده"></select>
+<div id="all"></div></section>
+<section><h3 id="heading"></h3>
+<input id="vendor" placeholder="پیمانکار"><input id="vehicle" placeholder="نوع و شناسه دستگاه">
+<button id="add">افزودن به برنامه</button>
+<div id="list"></div>
+<button id="printBtn">چاپ فرم</button> <button id="invite">متن دعوت</button> <button id="result">متن نتیجه</button>
+<textarea id="draft" rows="6" readonly hidden></textarea>
+<details><summary>خروجی اکسل با قالب واحد</summary>فقط قالب خالی یا نمونه ساختگی تک‌برگی انتخاب کنید. <input id="file" type="file" accept=".xlsx"><button id="excel">دریافت اکسل</button></details>
+</section><div class="paper" id="paper"></div>
+<script src="exceljs.min.js"></script><script src="model.js"></script><script>
+const $=id=>document.getElementById(id),key='nt-pilot-visits-v1';
+let raw=localStorage.getItem(key),rows=JSON.parse(raw||'[]'),i=0,s=$('when').value,group=[];
+const el=(tag,txt)=>{const a=document.createElement(tag);a.textContent=txt;return a};
+function safe(fn){return async()=>{try{await fn()}catch(e){alert(e.message)}}}
+function save(next){
+ ensure(localStorage.getItem(key)===raw,'اطلاعات در پنجره دیگری تغییر کرده، صفحه را تازه کنید');
+ const v=JSON.stringify(next);localStorage.setItem(key,v);raw=v;rows=next;render()
+}
+units.forEach((u,j)=>$('unit').add(new Option(u+' • '+types[j],j)));
+function openPlan(j,t){s=date(t).s;i=j;$('unit').value=i;$('when').value=s;render()}
+$('show').onclick=safe(()=>openPlan(+$('unit').value,$('when').value));
+$('past').onchange=()=>{const r=rows[$('past').value];if(r)openPlan(r.i,r.when)};
+$('add').onclick=safe(()=>{
+ ensure(i===+$('unit').value&&s===date($('when').value).s,'ابتدا نمایش برنامه را بزنید');
+ save(plan(rows,i,s,$('vehicle').value.trim(),$('vendor').value.trim()));$('vehicle').value=''
+});
+function render(){
+ group=rows.filter(r=>r.i===i&&r.when===s);
+ $('heading').textContent=units[i]+' • '+types[i]+' | '+date(s).day+' '+s;
+ $('draft').hidden=true;$('file').value='';$('list').replaceChildren();$('paper').replaceChildren(el('h3',$('heading').textContent));
+ $('past').replaceChildren(new Option('برنامه‌های ذخیره‌شده',''));
+ $('all').replaceChildren();
+ rows.forEach((r,j)=>{
+ if(rows.findIndex(x=>x.i===r.i&&x.when===r.when)===j)$('past').add(new Option(units[r.i]+' '+types[r.i]+' '+r.when,j));
+ const e=r.events.at(-1),d=r.events.filter(x=>x.due).at(-1);
+ if(d&&e.status!=='تأیید'){
+ let b=el('button','پیگیری '+units[r.i]+' • '+r.v+' • '+d.due);b.onclick=()=>openPlan(r.i,r.when);$('all').append(b)}
+ });
+ for(const r of group){
+ const box=el('article','');box.append(el('b',r.p+' | '+r.v));
+ const paper=el('article',r.p+' | '+r.v+' — تاریخ واقعی .............');
+ paper.append(el('p','□ تأیید    □ نقص    □ عدم حضور    □ خارج از سرویس'),el('p','شرح و مهلت تعمیر ................................................................'),el('p','بازدید مجدد ........................... امضای نت ..................'));$('paper').append(paper);
+ for(const e of r.events)box.append(el('div',[e.at,e.status,e.note,e.due].join(' ')));
+ if(r.events.at(-1)?.status!=='تأیید'){
+ const f=el('form','');f.innerHTML='<input name="at" aria-label="تاریخ بازدید" size="12" dir="ltr" placeholder="تاریخ بازدید"><select name="state" required><option value="">نتیجه</option><option>نقص</option><option>تأیید</option><option>عدم حضور</option><option>خارج از سرویس</option></select><input name="note" placeholder="شرح"><input name="due" placeholder="موعد تعمیر" dir="ltr" size="12"><button></button>';
+ if(!r.events.length)f.elements.namedItem('at').value=s;
+ f.querySelector('button').textContent=r.events.length?'ثبت بازدید مجدد':'ثبت نتیجه';
+ f.onsubmit=ev=>{ev.preventDefault();safe(()=>{const a=Object.fromEntries(new FormData(f));save(rows.map(x=>x===r?record(x,a.at,a.state,a.note.trim(),a.due):x))})()};box.append(f)}
+ $('list').append(box)}
+}
+for(const id of ['invite','result'])$(id).onclick=()=>{$('draft').hidden=false;$('draft').value=mail(i,s,group,id==='result')};
+$('printBtn').onclick=()=>window.print();render()
+</script><script src="export.js"></script></html>
