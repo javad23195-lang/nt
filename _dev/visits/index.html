@@ -31,6 +31,7 @@ function save(next){
  const v=JSON.stringify(next);localStorage.setItem(key,v);raw=v;rows=next;render()
 }
 units.forEach((u,j)=>$('unit').add(new Option(u+' • '+types[j],j)));
+$('unit').onchange=()=>{try{openPlan(+$('unit').value,$('when').value)}catch(e){$('unit').value=i;alert(e.message)}};
 function openPlan(j,t){s=date(t).s;i=j;$('unit').value=i;$('when').value=s;render()}
 $('show').onclick=safe(()=>openPlan(+$('unit').value,$('when').value));
 $('past').onchange=()=>{const r=rows[$('past').value];if(r)openPlan(r.i,r.when)};
@@ -38,6 +39,7 @@ $('add').onclick=safe(()=>{
  ensure(i===+$('unit').value&&s===date($('when').value).s,'ابتدا نمایش برنامه را بزنید');
  save(plan(rows,i,s,$('vehicle').value.trim(),$('vendor').value.trim()));$('vehicle').value=''
 });
+const drafts=new Map();
 function render(){
  group=rows.filter(r=>r.i===i&&r.when===s);
  $('heading').textContent=units[i]+' • '+types[i]+' | '+date(s).day+' '+s;
@@ -58,6 +60,8 @@ function render(){
  if(r.events.at(-1)?.status!=='تأیید'){
  const f=el('form','');f.innerHTML='<input name="at" aria-label="تاریخ بازدید" size="12" dir="ltr" placeholder="تاریخ بازدید"><select name="state" required><option value="">نتیجه</option><option>نقص</option><option>تأیید</option><option>عدم حضور</option><option>خارج از سرویس</option></select><input name="note" placeholder="شرح"><input name="due" placeholder="موعد تعمیر" dir="ltr" size="12"><button></button>';
  if(!r.events.length)f.elements.namedItem('at').value=s;
+ for(const [k,v] of Object.entries(drafts.get(r)||{}))f.elements.namedItem(k).value=v;
+ f.oninput=()=>drafts.set(r,Object.fromEntries(new FormData(f)));
  f.querySelector('button').textContent=r.events.length?'ثبت بازدید مجدد':'ثبت نتیجه';
  f.onsubmit=ev=>{ev.preventDefault();safe(()=>{const a=Object.fromEntries(new FormData(f));save(rows.map(x=>x===r?record(x,a.at,a.state,a.note.trim(),a.due):x))})()};box.append(f)}
  $('list').append(box)}

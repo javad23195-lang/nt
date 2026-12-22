@@ -19,9 +19,20 @@ jobs:
         with:
           node-version: 22
       - run: |
+          npm init -y
           npm install --ignore-scripts --no-save exceljs@4.4.0 playwright@1.56.1
           cp node_modules/exceljs/dist/exceljs.min.js .
           npx playwright install chromium
           python3 -m http.server 8123 --bind 127.0.0.1 &
           sleep 1
           node test.cjs
+      - run: cp node_modules/exceljs/LICENSE LICENSE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visits-preview
+          path: |
+            _dev/visits/index.html
+            _dev/visits/model.js
+            _dev/visits/export.js
+            _dev/visits/exceljs.min.js
+            _dev/visits/LICENSE
