@@ -6,7 +6,7 @@ const [editor,reader]=fs.readFileSync('roles','utf8').trim().split('\n').map(l=>
 const make=async(url,width)=>{
  const ctx=await browser.newContext({viewport:{width,height:860},locale:'fa-IR',serviceWorkers:'block'});
  await ctx.route('**/*',r=>/^(file:|http:\/\/127\.0\.0\.1:18762\/)/.test(r.request().url())?r.continue():r.abort());
- const p=await ctx.newPage();p.setDefaultTimeout(4500);p.on('pageerror',e=>console.log('FAIL',e.message.slice(0,100),e.stack?.split('\n')[1]?.slice(0,120)));p.on('dialog',d=>d.dismiss());
+ const p=await ctx.newPage();p.setDefaultTimeout(4500);p.setDefaultNavigationTimeout(20000);p.on('pageerror',e=>console.log('FAIL',e.message.slice(0,100),e.stack?.split('\n')[1]?.slice(0,120)));p.on('dialog',d=>d.dismiss());
  await p.goto(url);await p.waitForTimeout(650);
  console.log('STATE',await p.evaluate(()=>[typeof DOCS,document.body.className,document.querySelectorAll('iframe').length,document.querySelector('#stage')?.getBoundingClientRect().height]));
  return p
