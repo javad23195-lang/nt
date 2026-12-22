@@ -3,10 +3,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const b=await chromium.launch();
  try{
  for(const width of [390,1280]){
- const page=await b.newPage({viewport:{width,height:844}});
+ const ctx=await b.newContext({viewport:{width,height:844}});const page=await ctx.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{errors.push(d.message());await d.dismiss()});
  page.setDefaultTimeout(4000);
- await page.goto('http://127.0.0.1:8123/');
+ await page.goto('http://127.0.0.1:8123/preview.html');
  await page.fill('#when','1405/09/15');await page.selectOption('#unit','3');await page.click('#show');
  await page.fill('#vendor','نمونه');await page.fill('#vehicle','جرثقیل تست');
  await page.click('#add');await page.click('#invite');assert.match(await page.inputValue('#draft'),/ایمنی/);
@@ -49,12 +49,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  ensure($('all').textContent.includes(status)&&$('all').textContent.includes('1405/09/21'),'follow')
  }
  });
+ await page.evaluate(()=>{openPlan(3,rows[0].when);$('vehicle').value='';$('vendor').value=''});
  await page.screenshot({path:'view-'+width+'.png',fullPage:true});
  const second=await page.context().newPage();await second.goto(page.url());
  await page.evaluate(()=>save(rows));
  assert(await second.evaluate(()=>{try{save([]);return false}catch{return JSON.parse(localStorage.getItem(key)).length===1}}));
  await second.close();
- assert.deepEqual(errors,[]);await page.close();console.log(width,'passed')
+ assert.deepEqual(errors,[]);await ctx.close();console.log(width,'passed')
  }
  }finally{await b.close()}
 })()

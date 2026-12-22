@@ -25,7 +25,6 @@ jobs:
           npx playwright install chromium
           python3 -m http.server 8123 --bind 127.0.0.1 &
           sleep 1
-          node test.cjs
           python3 - <<'PY'
           from pathlib import Path
           s=Path('index.html').read_text()
@@ -33,6 +32,7 @@ jobs:
               s=s.replace('<script src="'+f+'"></script>', '<script>'+Path(f).read_text().replace('</script>',r'<\/script>')+'</script>')
           Path('preview.html').write_text(s)
           PY
+          node test.cjs
       - run: cp node_modules/exceljs/LICENSE LICENSE
       - uses: actions/upload-artifact@v4
         with:

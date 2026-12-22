@@ -28,15 +28,15 @@ function record(r,s,status,note,due,next=''){
  if(status==='نقص')ensure(note&&date(due).s>=at,'شرح نقص و موعد معتبر لازم است');
  if(next&&status!=='تأیید')ensure(date(next).s>=at,'موعد بازدید مجدد پیش از ثبت جاری است');
  const item={at,status,note,next:next&&status!=='تأیید'?date(next).s:'',due:status==='نقص'?date(due).s:''};
- return {...r,events:[...r.events,item]}
+ return {...r,retry:'',events:[...r.events,item]}
 }
 function line(r){
  const a=r.events,last=a.at(-1),first=a[0],t=date(first?.at||r.when);
- return [t.s,t.day,t.month,r.p,r.v,a.map(e=>e.status+(e.next?' • بازدید بعدی '+e.next:'')+(e.note?' — '+e.note:'')).join('\n'),a.length>1?last.at:'',!last?'':last.status==='تأیید'?'مورد تأیید':last.status==='نقص'?'مورد تأیید نمی‌باشد':'بررسی نشده',a.filter(e=>e.due).at(-1)?.due||'']
+ return [t.s,t.day,t.month,r.p,r.v,a.map(e=>e.status+(e.next?' • بازدید بعدی '+e.next:'')+(e.note?' — '+e.note:'')).join('\n')+(r.retry?'\nموعد جدید '+r.retry:''),a.length>1?last.at:'',!last?'':last.status==='تأیید'?'مورد تأیید':last.status==='نقص'?'مورد تأیید نمی‌باشد':'بررسی نشده',a.filter(e=>e.due).at(-1)?.due||'']
 }
 function mail(i,s,list,result){
  const intro='همکار محترم واحد '+units[i]+'\nبا سلام\n';
- return intro+(result?'نتیجه بازدید '+types[i]+' در برنامه '+s+'\n'+list.map(r=>r.v+' — '+(r.events.at(-1)?.status||'نتیجه ثبت نشده')+' '+(follow(r,'1499/12/01')||'')).join('\n'):'لطفاً برای بازدید '+types[i]+' پیمانکار در تاریخ '+s+' با واحد نت همکاری فرمایید.')+'\nبا تشکر، واحد نگهداری و تعمیرات'
+ return intro+(result?'نتیجه بازدید '+types[i]+' در برنامه '+s+'\n'+list.map(r=>r.v+' — '+(follow(r,localDay())||r.events.at(-1)?.status||'نتیجه ثبت نشده')).join('\n'):'لطفاً برای بازدید '+types[i]+' پیمانکار در تاریخ '+s+' با واحد نت همکاری فرمایید.')+'\nبا تشکر، واحد نگهداری و تعمیرات'
 }
 function follow(r,today){
  const e=r.events.at(-1);
@@ -44,6 +44,6 @@ function follow(r,today){
  if(e.status==='تأیید')return '';
  const action={'نقص':'پیگیری تعمیر','عدم حضور':'هماهنگی حضور','عدم همکاری':'پیگیری با مسئول واحد','خارج از سرویس':'استعلام بازگشت به سرویس'}[e.status];
  const repair=r.events.filter(x=>x.due).at(-1)?.due;
- return [e.status,action,repair?'مهلت تعمیر '+repair:'',e.next?'بازدید مجدد '+e.next:'تعیین بازدید بعدی'].filter(Boolean).join(' • ')
+ return [e.status,action,repair?'مهلت تعمیر '+repair:'',(r.retry||e.next)?'بازدید مجدد '+(r.retry||e.next):'تعیین بازدید بعدی'].filter(Boolean).join(' • ')
 }
 function localDay(){return new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
