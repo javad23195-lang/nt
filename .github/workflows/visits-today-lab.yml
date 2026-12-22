@@ -1,0 +1,22 @@
+name: Integrated NT lab
+on:
+  push:
+    branches: [maintenance/visits-today-lab]
+permissions:
+  contents: read
+jobs:
+  visits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: _dev/visits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install pillow
+          cd ../..
+          bash _dev/build.sh
+          python3 _dev/visits/lab.py
