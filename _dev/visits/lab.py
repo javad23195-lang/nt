@@ -44,5 +44,6 @@ for f in ['exceljs.min.js','model.js','export.js']:
  code=read(f)
  if f=='export.js':code=code.rsplit('render()',1)[0]+live+svc+'\n'+stops+'\n'+past+'\n'+fn('svRows')+'\n'+read('dashboard.js')+'\nstartLab();'
  source=source.replace('<script src="'+f+'"></script>',js(code))
-assert 'nt-data' not in source
+source=source.replace('</html>',js(read('audit.js'))+'</html>')
+assert not re.search(r'(?<![a-zA-Z])nt-data\b',source), re.findall(r'.{0,30}nt-data.{0,30}',source)[:2]
 (p/'preview.html').write_text(source)

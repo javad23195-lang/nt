@@ -16,10 +16,29 @@ for(const width of [390,1280]){
  await page.screenshot({path:'today-'+width+'.png',fullPage:true});
  await page.locator('#home>details summary').click();await page.locator('#home>details button').first().click();assert(await page.isVisible('#source'));
  await page.keyboard.press('Escape');
- await page.getByText(/اداری.*بازدید امروز/).first().click();assert(await page.isVisible('#list article'));
+ await page.locator('#home button').filter({hasText:'بازدید امروز'}).first().click();assert(await page.isVisible('#list article'));
  assert((await page.innerText('#all')).includes('موعد آینده'));
  console.log('passed local',width)
 }
+const pdf=await make('file://'+process.cwd()+'/preview.html',1280);
+await pdf.click('#vis');
+for(let j=0;j<5;j++){
+ const bytes=await pdf.evaluate(async j=>{
+ const item={id:crypto.randomUUID(),i:j,v:types[j]+' آزمایشی',p:'نمونه',when:localDay(),events:[]};
+ rows=[item];openPlan(j,item.when);
+ const expected=[6,7,3,2,1][j];
+ ensure(document.querySelectorAll('#paper tbody tr').length===expected,'print capacity');
+ const out=await workbook(j,rows),b=new ExcelJS.Workbook();await b.xlsx.load(out);
+ const sh=b.worksheets[0];
+ ensure(sh.rowCount===expected+2&&sh.pageSetup.orientation==='landscape','page');
+ ensure(sh.getCell('B1').text===title(j),'title');
+ headers.forEach((v,n)=>ensure(v===sh.getCell(2,n+2).text&&v===document.querySelectorAll('#paper th')[n].textContent,'column'));
+ return Array.from(new Uint8Array(out))
+ },j);
+ fs.writeFileSync('sample-'+j+'.xlsx',Buffer.from(bytes));
+ await pdf.pdf({path:'sample-'+j+'.pdf',preferCSSPageSize:true});
+}
+console.log('passed 5 print and XLSX layouts');
 const a=await make(editor,1280),b=await make(reader,390);
 assert.equal((await b.request.post(new URL('/lab',reader).href,{data:{}})).status(),403);
 await a.click('#vis');await a.fill('#vendor','نمونه');await a.fill('#vehicle','V7');
