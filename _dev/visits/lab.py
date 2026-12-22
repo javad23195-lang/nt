@@ -4,5 +4,45 @@ p=Path('_dev/visits')
 html=Path('_dev/out.html').read_text()
 docs=json.JSONDecoder().raw_decode(html.split("const DOCS = ",1)[1])[0]
 today=base64.b64decode(next(d['b64'] for d in docs if d['name']=='امروز')).decode()
-for name in ['flBuild','progNorm','svRows']:
- print('LABFN',today.split('function '+name+'(')[1].split('\nfunction ')[0][:2400],'ENDLAB')
+
+def read(f):return (p/f).read_text()
+def js(t):return '<script>'+t.replace('</script>',r'<\/script>')+'</script>'
+def fn(name):
+ start=today.index('function '+name+'(')
+ return today[start:today.index('\n}',start)+2]
+# Compile only allowlisted parts of Today. Do not initialize live sync, PWA, login or backups.
+source=read('index.html')
+source=source.replace('<title>نت | بازدید پیمانکاران','<title>نت | امروز و بازدید')
+source=source.replace('<h2>بازدید',"""<header><strong>نت | آزمایشگاه</strong> <button id="today">امروز</button> <button id="vis">بازدید پیمانکاران</button> <button id="refresh">دریافت و ارسال</button>
+<div id="net">در حال بررسی مجوز</div><div hidden id="conflict"></div></header>
+<dialog id="source"><h3 id="sourceTitle"></h3><div id="sourceLines" style="white-space:pre-line"></div><form method="dialog"><button>بستن</button></form></dialog>
+<div id="home"></div><main id="visits" hidden><h2>بازدید""").replace('<div class="paper"','</main><div class="paper"')
+source=source.replace(' • ذخیره در همین مرورگر','').replace("),key='nt-pilot-visits-v1';",");")
+source=source[:source.index('let raw=')]+"let i=0,s=localDay(),group=[];"+source[source.index("$('when').value=s;"):]
+source=source[:source.index('function save(next)')]+read('transport.js')+source[source.index('units.forEach'):]
+source=source.replace('drafts.get(r)','drafts.get(r.id)').replace('drafts.set(r,','drafts.set(r.id,').replace('save(rows.map(x=>x===r?record','save(rows.map(x=>x===r?record').replace('a.next):x))','a.next):x));drafts.delete(r.id);render()')
+source=source.replace("buildPaper();for", """dashboard();$('add').disabled=role!=='editor';buildPaper();for""").replace("if(r.events.at(-1)?.status!=='تأیید')","if(role==='editor'&&r.events.at(-1)?.status!=='تأیید')")
+source=source.replace('<style>',"""<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'"><style>
+#home button{display:block;width:100%;text-align:right;background:#f3f8fa;color:#164356;border:0;padding:12px}
+#home details{padding:10px;background:white;border-radius:12px}
+#home summary{font-weight:bold;color:#17675d}#net{color:#8e520e}#conflict{overflow-wrap:anywhere}
+header{margin-bottom:20px}dialog{border:none;border-radius:16px;max-width:90%}
+""")
+svc=Path('_dev/src/svc.js').read_text()
+stops=Path('_dev/src/stops.js').read_text().replace('localStorage.getItem(k)','JSON.stringify(LS(k))')
+live="""const K=localDay(),fa=String,ntIn=()=>true;
+const samples={
+ nt_lab_slips:[{id:'D01',dev:'تست الف',parts:['قطعه ۱','قطعه ۲']},{id:'D02',dev:'تست ب',parts:['قطعه ۳'],code:'TEST'}],
+ nt_tavaqof_v1:{[K+'|روز']:{stops:[{dev:'نمونه A',from:'07:10',cause:'تست باز'},{dev:'نمونه B',from:'07:10',to:'07:40',cause:'تست بسته'}]}},
+ nt_prog_v1:{[K]:{tasks:[{dev:'نمونه A',prog:'بررسی صدا',done:false}]}},
+ nt_svc_v1:[{dev:'نمونه C',name:'فیلتر آزمایشی',last:10,ld:'1400/01/01',months:1,every:100}],nt_daftar_v1:[]
+};
+function LS(k){return samples[k]}
+"""
+past=re.search(r'function svPast\(x\).*\n.*',today)[0]
+for f in ['exceljs.min.js','model.js','export.js']:
+ code=read(f)
+ if f=='export.js':code=code.rsplit('render()',1)[0]+live+svc+'\n'+stops+'\n'+past+'\n'+fn('svRows')+'\n'+read('dashboard.js')+'\nstartLab();'
+ source=source.replace('<script src="'+f+'"></script>',js(code))
+assert 'nt-data' not in source
+(p/'preview.html').write_text(source)
