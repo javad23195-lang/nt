@@ -53,7 +53,7 @@ await home.locator('body').evaluate(body=>{
  try{
   const stop={id:'SX',dev:'تست الف',from:'07:00',cause:'خرابی موتور'};
   ls.setItem(keys[0],JSON.stringify({[day+'|صبح']:{stops:[{...stop,cause:'انتظار بارگیری'},{...stop,id:'SY',labOwner:'wh'},{...stop,id:'SZ',by:'نمونه'}]}}));
-  ls.setItem(keys[1],JSON.stringify([{id:'now',dev:'تست الف',last:0,every:100,labOwner:'net'},{id:'soon',dev:'تست الف',last:0,every:101},{id:'done',dev:'تست الف',last:100,every:100,ld:day},{id:'other',dev:'تست الف',last:0,every:99,labOwner:'wh'}]));
+  ls.setItem(keys[1],JSON.stringify([{id:'now',dev:'تست الف',name:'سرویس آزمایشی',last:0,every:100,labOwner:'net'},{id:'soon',dev:'تست الف',name:'سرویس آزمایشی',last:0,every:101},{id:'done',dev:'تست الف',name:'سرویس آزمایشی',last:100,every:100,ld:day},{id:'other',dev:'تست الف',name:'سرویس آزمایشی',last:0,every:99,labOwner:'wh'}]));
   ls.setItem(keys[2],JSON.stringify([{dev:'تست الف',val:100,date:day}]));
   ls.setItem(keys[3],JSON.stringify({rows:[{dev:'تست ب',sev:'بالا',state:'بسته'},{dev:'تست الف',sev:'پایین',state:'باز'}]}));
   w.refreshLab();
