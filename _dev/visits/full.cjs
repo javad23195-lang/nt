@@ -25,6 +25,12 @@ for(const doc of docs){
  let code=scrub(decode(doc.b64));
  code=code.replace(/<head[^>]*>/i,x=>x+isolate);
  if(!code.includes(isolate))code=isolate+code;
+ // The board controller is scoped to its own script. Use its existing List control.
+ if(doc.name==='ثبت مشکلات'){
+  const call=" bSet('list');\n const card=$('slips')";
+  if(!code.includes(call))throw Error('issue navigation changed');
+  code=code.replace(call," $('vwList').click();\n const card=$('slips')");
+ }
  if(doc.name==='امروز')code+=js(read('shift.js'));
  if(doc.name==='توقف شیفت')code=code.replace("function formOpen(id){","window.labStop=(k,id)=>{let [d,sh]=k.split('|');let x=new Date();for(let i=0;i<3660;i++){if(jKey(x)===d){gDate=x;shift=sh;render();formOpen(id);return true}x.setDate(x.getDate()-1)}return false};function formOpen(id){");
  if(doc.name==='برنامه روزانه')code=code.replace('function beginEdit(id){','window.beginEdit=beginEdit;function beginEdit(id){');
