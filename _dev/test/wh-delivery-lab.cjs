@@ -140,9 +140,21 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       };
       for(let i=1;i<=3;i++)await code(i,'000'+i);
       const picks=v=>fr(wh).locator('[data-issue][value="'+v+'"]');
-      await picks('0002').first().check();
-      for(const el of await picks('0003').all())await el.check();
-      await fr(wh).locator('[data-issued]').click();
+      // Submit each baseline voucher separately. Keep the checkbox clicks and submit
+      // in one UI turn so an unrelated sync redraw cannot reset the selection.
+      for(const [doc,n] of [['0003',2],['0002',1]]){
+        await expect(async()=>await picks(doc).count()===2,'two available for '+doc);
+        await fr(wh).locator('#voucher').evaluate((box,{doc,n})=>{
+          const inputs=[...box.querySelectorAll('[data-issue]')].filter(el=>el.value===doc);
+          if(inputs.length!==2)throw Error('wrong voucher size');
+          for(const input of inputs.slice(0,n))input.click();
+          if(box.querySelectorAll(':checked').length!==n)throw Error('selection lost');
+          box.querySelector('[data-issued]').click();
+        },{doc,n});
+        const issued=a=>a.filter(r=>r.voucherDoc===doc).length;
+        log('main local count '+doc+' '+issued(await rows(wh)));
+        await expect(async()=>issued(await rows(pm))===n,'main voucher synced '+doc);
+      }
       await expect(async()=> (await rows(pm)).filter(x=>x.voucherDoc).length===3,'main partial and completed synced');
       const snapshot=async p=>(await rows(p)).map(x=>[x.id,x.batch,x.dev,x.item,x.qty,x.date,x.doc||'',x.voucherDoc||'',x.docAt,x.docBy,x.voucherAt,x.voucherBy,x.back||null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
       const original=await snapshot(wh);
@@ -164,14 +176,24 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
         log(stage+' exact 8 IDs, 4 batches, codes, owners, queues and partial preserved');
       };
       await verify('main');
+      const history=async()=>Promise.all([wh,pm].map(p=>p.evaluate(()=>whAlerts.settings(ntSync.mySec()==='pm'?'net':'wh').history.map(e=>e.id))));
+      for(const p of [wh,pm])await p.evaluate(async()=>{await whAlerts.toggle();notices.length=0});
+      const seen=await history();
+      const quiet=async()=>{
+        for(const p of [wh,pm])await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+        await sleep(900);
+        assert.deepEqual(await history(),seen);
+        for(const p of [wh,pm])assert.equal(await p.evaluate(()=>notices.length),0);
+        log('no repeat notification for legacy queue');
+      };
       serving=HTML;await Promise.all([activate(wh,true),activate(pm,true)]);
-      await verify('upgraded');
+      await verify('upgraded');await quiet();
       const tracking=async()=>fr(pm).locator('#ntFollow').textContent();
       const unconfirmed=async()=> (await tracking()).includes('برگه قدیمی')&&!(await tracking()).includes('منتظر حواله');
       await expect(unconfirmed,'legacy rows do not imply confirmed delivery');
       for(const p of [wh,pm])assert.equal(await fr(p).locator('#whDelivery').count(),0);
       serving=baseline;await Promise.all([activate(wh,false),activate(pm,false)]);
-      await verify('rollback while three batches still open');
+      await verify('rollback while three batches still open');await quiet();
       serving=HTML;await activate(pm,true);
       check(!await candidate(wh),'warehouse still on old client');
       await verify('mixed clients');

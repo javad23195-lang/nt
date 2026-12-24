@@ -14,7 +14,11 @@ function queue(rows,role,mine,name){
   const key=JSON.stringify([stage,r.batch||r.id,r.dev,r.date,!!r.svc]);
   if(!groups.has(key))groups.set(key,{key,stage,date:String(r.date||''),ids:[],revision:[]});
   const group=groups.get(key);
-  group.ids.push(r.id);group.revision.push(JSON.stringify([r.id,doc,r.back?.t||'',r.alertRevision||'',stage==='net'?r.slipSend||'':r.codeSend||'']));
+  // Preserve the main client's notification identity for pre-upgrade rows.
+  const revision=[r.id,doc,r.back?.t||'',r.alertRevision||''];
+  const send=stage==='net'?r.slipSend:r.codeSend;
+  if(send)revision.push(send);
+  group.ids.push(r.id);group.revision.push(JSON.stringify(revision));
  }
  return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
