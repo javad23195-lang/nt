@@ -33,7 +33,7 @@ jobs:
           sleep 1
           node full-test.cjs
       - run: |
-          which libreoffice || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libreoffice-calc)
+          which libreoffice || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libreoffice-calc >/tmp/install.log)
           python3 -m pip install pymupdf
           libreoffice --headless --convert-to pdf grid?.xlsx
           python3 - <<'PY'

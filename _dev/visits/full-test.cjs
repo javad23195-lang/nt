@@ -124,7 +124,7 @@ for(let j=0;j<5;j++){
     const vals=Array.from(paper.querySelectorAll('tbody tr')[n].cells,c=>c.textContent);
     if(vals.some((v,k)=>v!==sh.getCell(n+3,k+2).text)||vals[0]!==['','1405/09/02','1405/09/03','1405/09/02'][n]||vals[6]!==(n===3?'1405/09/08':'')||(!n&&(vals[1]||vals[2]))||(n===1&&!vals[5].includes('عدم حضور'))||(n===2&&!vals[5].includes('1405/09/05')))throw Error('date mismatch '+vals);
    }
-   return {html:'<!doctype html><html dir="rtl" lang="fa"><style>'+document.querySelector('style').textContent+'</style><body>'+paper.outerHTML+'</body></html>',data:Array.from(new Uint8Array(buf))};
+   return {html:'<!doctype html><html dir="rtl" lang="fa"><style>'+Array.from(document.querySelectorAll('style'),x=>x.textContent).join('\n')+'</style><body>'+paper.outerHTML+'</body></html>',data:Array.from(new Uint8Array(buf))};
   }finally{group=before;buildPaper()}
  },j);
  fs.writeFileSync('grid'+j+'.xlsx',Buffer.from(sample.data));
