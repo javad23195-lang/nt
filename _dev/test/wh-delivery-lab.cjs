@@ -2,6 +2,8 @@
 const {chromium}=require('playwright'); const http=require('http'), fs=require('fs');
 const {make}=require('./fakegh.js');
 const HTML=fs.readFileSync(require('path').join(__dirname,'..','out.html'));
+const baseline=process.env.NT_BASELINE?fs.readFileSync(process.env.NT_BASELINE):null;
+let serving=baseline||HTML;
 let fails=0; const ok=(c,m)=>{ console.log((c?'  ok  ':'  FAIL ')+m); if(!c) fails++; };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 /* تاریخ امروز (شمسی) — فرم انبار ردیف‌های همان روز را نشان می‌دهد */
@@ -12,7 +14,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   const web=http.createServer((q,r)=>{
     if(q.url==='/nt/sw.js'){r.writeHead(200,{'Content-Type':'application/javascript'});r.end(fs.readFileSync('sw.js'));return}
     if(!q.url.includes('.html')){r.writeHead(404);r.end();return}
-    r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); r.end(HTML); }); await new Promise(r=>web.listen(0,r)); const P1=web.address().port;
+    r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); r.end(serving); }); await new Promise(r=>web.listen(0,r)); const P1=web.address().port;
   const raw=http.createServer((q,r)=>{ const f=S.file(); if(!f){ r.writeHead(404,{'Access-Control-Allow-Origin':'*'}); r.end(); return; }
     r.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':'text/plain; charset=utf-8'}); r.end(f); }); await new Promise(r=>raw.listen(0,r)); const P3=raw.address().port;
   const URL1=`http://localhost:${P1}/nt/${encodeURIComponent("سامانه-نت.html")}`;
@@ -94,6 +96,19 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     for(const p of [wh,pm])console.log('DEBUG',await p.evaluate(()=>[navigator.onLine,ntSync.state(),window.notices.map(n=>n.title),localStorage.getItem('nt_wh_receipts_v1')]),p.errs.slice(-2),await fr(p).locator('#whDelivery').textContent({timeout:500}).catch(()=>'-'));
     throw Error(msg)
   }log(msg)};
+  const identity=p=>p.evaluate(()=>[ntSync.cfg.uid,ntSync.mySecs(),ntSync.myRole(),ntSync.myDept(),ntSync.canWriteTab('انبار'),ntSync.cfg.d]);
+  const identities=()=>Promise.all([identity(wh),identity(pm)]);
+  const prior=await identities();
+  const quick=async w=>w.locator('#qkCard').evaluate(el=>Array.from(el.querySelectorAll('button,input,select,textarea'),x=>[x.tagName,x.id,x.type,x.placeholder,x.getAttribute('aria-label'),x.disabled]));
+  if(baseline){
+    const old=await view(wh),form=await quick(old);
+    check(form.length>5&&await (await view(pm)).locator('#pdCard').isVisible(),'main quick form and code queue');
+    serving=HTML;
+    const updated=await view(wh,true);await view(pm,true);
+    assert.deepEqual(await identities(),prior);
+    assert.deepEqual(await quick(updated),form);
+    log('main to candidate: same accounts, sections, permissions and quick controls without rejoin');
+  }
   const reloadMode=process.env.PARTIAL==='1'||cached;
   if(cached)for(const p of [wh,pm]){
     await p.evaluate(async()=>{await navigator.serviceWorker.register('/nt/sw.js');await navigator.serviceWorker.ready});
@@ -189,5 +204,13 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   check(finished(await rows(wh))&&finished(await rows(pm)),'both records retained after reload');
   check(await count(pm)===1&&await count(wh)===1,'no duplicate notices after close and reload');
   check(await w.locator('#mnList .mn').count()===2,'two history rows');
+  if(baseline&&!cached){
+    serving=baseline;
+    await view(wh,true);await view(pm,true);
+    assert.deepEqual(await identities(),prior);
+    check(finished(await rows(wh))&&finished(await rows(pm)),'rollback main retains both rows, code and voucher');
+    serving=HTML;await view(wh,true);await view(pm,true);
+    check(finished(await rows(wh))&&finished(await rows(pm)),'re-upgrade retains history');
+  }
   await br.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
