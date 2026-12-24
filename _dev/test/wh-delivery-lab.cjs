@@ -114,6 +114,82 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     check(!await candidate(wh)&&!await candidate(pm),'both sessions initially on main');
     const old=await view(wh),form=await quick(old);
     check(form.length>5&&await (await view(pm)).locator('#pdCard').isVisible(),'main quick form and code queue');
+    if(process.env.LEGACY==='1'){
+      const devices=['لودر نمونه','کامیون نمونه','بیل نمونه','تانکر نمونه'];
+      const batches=new Set();
+      for(const dev of devices){
+        const w=fr(wh);
+        await w.locator('#qDev').fill(dev);
+        for(const item of ['فیلتر نمونه','واشر نمونه']){
+          await w.locator('#qItem').fill(item);await w.locator('#qQty').fill('2');
+          await w.locator('#addLine').click();
+        }
+        await w.locator('#qGo').click();
+        await expect(async()=> (await rows(pm)).filter(x=>x.dev===dev).length===2,'main received '+dev);
+        const lines=(await rows(wh)).filter(x=>x.dev===dev);
+        assert.equal(lines.length,2);assert(lines[0].batch&&lines[0].batch===lines[1].batch);
+        batches.add(lines[0].batch);
+      }
+      assert.equal(batches.size,4);
+      const code=async(i,v)=>{
+        const sheet=fr(pm).locator('.sheet305').filter({hasText:devices[i]});
+        await sheet.locator('summary').click();
+        await sheet.locator('[data-doc]').fill(v);
+        await sheet.locator('[data-ok]').click();
+        await expect(async()=> (await rows(wh)).filter(x=>x.dev===devices[i]&&x.doc===v).length===2,'warehouse imported '+v);
+      };
+      for(let i=1;i<=3;i++)await code(i,'000'+i);
+      const picks=v=>fr(wh).locator('[data-issue][value="'+v+'"]');
+      await picks('0002').first().check();
+      for(const el of await picks('0003').all())await el.check();
+      await fr(wh).locator('[data-issued]').click();
+      await expect(async()=> (await rows(pm)).filter(x=>x.voucherDoc).length===3,'main partial and completed synced');
+      const snapshot=async p=>(await rows(p)).map(x=>[x.id,x.batch,x.dev,x.item,x.qty,x.date,x.doc||'',x.voucherDoc||'',x.docAt,x.docBy,x.voucherAt,x.voucherBy,x.back||null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+      const original=await snapshot(wh);
+      assert.equal(original.length,8);assert.equal(new Set(original.map(r=>r[0])).size,8);
+      for(const [i,dev] of devices.entries()){
+        const pair=original.filter(r=>r[2]===dev);assert.equal(pair.length,2);
+        assert(pair.every(r=>r[6]===(i?'000'+i:'')));
+        assert.equal(pair.filter(r=>r[7]).length,[0,0,1,2][i]);
+      }
+      const verify=async stage=>{
+        assert.deepEqual(await identities(),prior);
+        for(const p of [wh,pm])assert.deepEqual(await snapshot(p),original);
+        assert.deepEqual(await quick(fr(wh)),form);
+        assert.equal(await fr(pm).locator('.sheet305').count(),1);
+        assert.equal(await fr(pm).locator('.sheet305 [data-include]').count(),2);
+        assert.equal(await picks('0001').count(),2);assert.equal(await picks('0002').count(),1);
+        assert.equal(await fr(wh).locator('[data-issue]').count(),3);
+        assert.equal(await fr(wh).locator('#mnList .mn').count(),8);
+        log(stage+' exact 8 IDs, 4 batches, codes, owners, queues and partial preserved');
+      };
+      await verify('main');
+      serving=HTML;await Promise.all([activate(wh,true),activate(pm,true)]);
+      await verify('upgraded');
+      const tracking=async()=>fr(pm).locator('#ntFollow').textContent();
+      const unconfirmed=async()=> (await tracking()).includes('برگه قدیمی')&&!(await tracking()).includes('منتظر حواله');
+      await expect(unconfirmed,'legacy rows do not imply confirmed delivery');
+      for(const p of [wh,pm])assert.equal(await fr(p).locator('#whDelivery').count(),0);
+      serving=baseline;await Promise.all([activate(wh,false),activate(pm,false)]);
+      await verify('rollback while three batches still open');
+      serving=HTML;await activate(pm,true);
+      check(!await candidate(wh),'warehouse still on old client');
+      await verify('mixed clients');
+      await code(0,'0004');
+      const delivery=()=>fr(pm).locator('#whDelivery').innerText({timeout:1500});
+      await expect(async()=> (await delivery()).includes('در انتظار تأیید دریافت')&&!(await tracking()).includes('منتظر حواله'),'old recipient cannot acknowledge');
+      await view(wh,true);
+      // The old client has now refreshed to the new bundle in cache. Verify actual active version.
+      if(!await candidate(wh))await activate(wh,true);
+      await expect(async()=> (await delivery()).includes('به دستگاه طرف مقابل رسید')&&(await tracking()).includes('منتظر حواله'),'receipt only after upgraded recipient imports code');
+      for(const p of [wh,pm]){
+        const final=await snapshot(p);
+        assert.deepEqual(final.map(r=>r.slice(0,6)),original.map(r=>r.slice(0,6)));
+        assert.deepEqual(final.filter(r=>r[2]!==devices[0]),original.filter(r=>r[2]!==devices[0]));
+      }
+      check(await picks('0004').count()===2,'one pending pair after re-upgrade');
+      await br.close();process.exit(0);
+    }
     serving=HTML;
     const [updated]=await Promise.all([activate(wh,true),activate(pm,true)]);
     assert.deepEqual(await identities(),prior);

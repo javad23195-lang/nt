@@ -354,8 +354,8 @@ window.addEventListener('storage',e=>{
 });
 function queueTracking(follow){
  const wait=new Map(),past=new Map(),unconfirmed=new Map();
- let synced=new Map();
- try{const base=S()?.baseGet?.();synced=new Map(JSON.parse(base?.nt_anbar_out_v1||'{}').rows.map(x=>[x.id,x]))}catch(e){}
+ let synced=new Map(),receipts={};
+ try{const base=S()?.baseGet?.();receipts=JSON.parse(base?.nt_wh_receipts_v1||'{}')||{};synced=new Map(JSON.parse(base?.nt_anbar_out_v1||'{}').rows.map(x=>[x.id,x]))}catch(e){}
  for(const r of outRows){
   if(!r.doc||r.back)continue;
   const remote=synced.get(r.id);
@@ -367,7 +367,9 @@ function queueTracking(follow){
  }
  const block=(items,label,cls)=>[...items.entries()].map(([key,rows])=>{
   const r=rows[0];
-  return `<details class="${cls}" data-slip="${esc(key)}"><summary>${esc(r.dev||'—')} · ${fa(rows.length)} قلم · ${label} · <bdi>${esc(fa(r.doc))}</bdi></summary><p>${esc(fa(r.date||''))} · <bdi>${esc(String(r.batch||r.id))}</bdi></p>${rows.map(x=>`<p>${esc(x.item||'')} · ${esc(fa(x.qty||''))} ${esc(uOf(x))}</p>`).join('')}</details>`;
+  const state=items!==wait||rows.every(x=>P()?.whAlerts?.codeReceived?.(x,synced.get(x.id),receipts))?label:
+   rows.every(x=>x.codeSend&&x.codeSendFrom)?'ارسال شد، در انتظار تأیید دریافت':'برگه قدیمی، دریافت کد تأیید نشده است';
+  return `<details class="${cls}" data-slip="${esc(key)}"><summary>${esc(r.dev||'—')} · ${fa(rows.length)} قلم · ${state} · <bdi>${esc(fa(r.doc))}</bdi></summary><p>${esc(fa(r.date||''))} · <bdi>${esc(String(r.batch||r.id))}</bdi></p>${rows.map(x=>`<p>${esc(x.item||'')} · ${esc(fa(x.qty||''))} ${esc(uOf(x))}</p>`).join('')}</details>`;
  }).join('');
  const panel=follow.lastElementChild;
  const opened=new Set([...panel.querySelectorAll('details[open]')].map(d=>d.dataset.slip));

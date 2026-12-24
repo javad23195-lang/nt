@@ -167,6 +167,12 @@ function preview(c,title){
 }
 window.whAlerts={
  updateDelivery,
+ codeReceived(row,remote,receipts){
+  if(!row.codeSend||!row.codeSendFrom||!sameDelivery(row,remote,'codeSend'))return false;
+  const key=['codeSend',row.codeSend,row.id,row.codeSendFrom].map(encodeURIComponent).join(':');
+  const receiver=receipts[key];
+  return !!receiver&&receiver!==row.codeSendFrom&&(!row.slipSendFrom||row.slipSendFrom===receiver);
+ },
  settings(role){
   const c=context();if(!c||c.role!==role)return null;
   return {prefs:prefs(c),history:historyFor(c),count:list(c).length,active:!!state(c)};
