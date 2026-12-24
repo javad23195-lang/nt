@@ -100,11 +100,22 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   const identities=()=>Promise.all([identity(wh),identity(pm)]);
   const prior=await identities();
   const quick=async w=>w.locator('#qkCard').evaluate(el=>Array.from(el.querySelectorAll('button,input,select,textarea'),x=>[x.tagName,x.id,x.type,x.placeholder,x.getAttribute('aria-label'),x.disabled]));
+  const candidate=p=>p.evaluate(()=>typeof window.whAlerts?.updateDelivery==='function');
+  const activate=async(p,target)=>{
+    for(let n=1;n<=2;n++){
+      const frame=await view(p,true);
+      const current=await candidate(p);
+      log('navigation '+n+' active '+(current?'candidate':'main')+' expected '+(target?'candidate':'main'));
+      if(current===target)return frame;
+    }
+    throw Error('version did not activate after cache refresh');
+  };
   if(baseline){
+    check(!await candidate(wh)&&!await candidate(pm),'both sessions initially on main');
     const old=await view(wh),form=await quick(old);
     check(form.length>5&&await (await view(pm)).locator('#pdCard').isVisible(),'main quick form and code queue');
     serving=HTML;
-    const updated=await view(wh,true);await view(pm,true);
+    const [updated]=await Promise.all([activate(wh,true),activate(pm,true)]);
     assert.deepEqual(await identities(),prior);
     assert.deepEqual(await quick(updated),form);
     log('main to candidate: same accounts, sections, permissions and quick controls without rejoin');
@@ -204,12 +215,12 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   check(finished(await rows(wh))&&finished(await rows(pm)),'both records retained after reload');
   check(await count(pm)===1&&await count(wh)===1,'no duplicate notices after close and reload');
   check(await w.locator('#mnList .mn').count()===2,'two history rows');
-  if(baseline&&!cached){
+  if(baseline){
     serving=baseline;
-    await view(wh,true);await view(pm,true);
+    await Promise.all([activate(wh,false),activate(pm,false)]);
     assert.deepEqual(await identities(),prior);
     check(finished(await rows(wh))&&finished(await rows(pm)),'rollback main retains both rows, code and voucher');
-    serving=HTML;await view(wh,true);await view(pm,true);
+    serving=HTML;await Promise.all([activate(wh,true),activate(pm,true)]);
     check(finished(await rows(wh))&&finished(await rows(pm)),'re-upgrade retains history');
   }
   await br.close();process.exit(0);
