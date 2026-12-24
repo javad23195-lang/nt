@@ -14,7 +14,7 @@ function buildPaper(){
  tr.style.height=style.height+'pt';
  spec.cols.forEach((_,k)=>tr.insertCell().textContent=values[k]||'')
  }
- $('paper').replaceChildren(el('h3',title(i)+' • '+types[i]+' • '+s),table,el('p','نتیجه بازدید مجدد و تاریخ ........................................... امضای واحد نت .........................'))
+ $('paper').replaceChildren(el('h3',title(i)+' • '+types[i]+' • تاریخ برنامه '+s),table,el('p','نتیجه بازدید مجدد و تاریخ ........................................... امضای واحد نت .........................'))
 }
 async function dimensions(buf,index){
  const book=new ExcelJS.Workbook();await book.xlsx.load(buf);
@@ -51,7 +51,8 @@ async function workbook(index,items){
  for(let j=1;j<=end;j++){
  const r=sh.getRow(j),item=items[j-3];
  if(item){const vals=line(item);if(!item.events.length)vals[5]='نتیجه ثبت نشده';r.values=[null,...vals]}
- r.height=j<3?36:Math.max(style.height,(item?.events.length||0)*42);
+ const lines=item?line(item).map((v,k)=>String(v).split('\n').reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/Math.max(3,Math.floor(style.widths[k]*.77)-1))),0)):[1];
+ r.height=j<3?42:Math.min(409,Math.max(style.height,8+17*Math.max(...lines)));
  for(let k=2;k<=10;k++){
  const cell=r.getCell(k);cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
  cell.font={name:'Tahoma',size:10,bold:j<=2};

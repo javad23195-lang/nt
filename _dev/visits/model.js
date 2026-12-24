@@ -31,8 +31,8 @@ function record(r,s,status,note,due,next=''){
  return {...r,retry:'',events:[...r.events,item]}
 }
 function line(r){
- const a=r.events,last=a.at(-1),first=a[0],t=date(first?.at||r.when);
- return [t.s,t.day,t.month,r.p,r.v,a.map(e=>e.status+(e.next?' • بازدید بعدی '+e.next:'')+(e.note?' — '+e.note:'')).join('\n')+(r.retry?'\nموعد جدید '+r.retry:''),a.length>1?last.at:'',!last?'':last.status==='تأیید'?'مورد تأیید':last.status==='نقص'?'مورد تأیید نمی‌باشد':'بررسی نشده',a.filter(e=>e.due).at(-1)?.due||'']
+ const a=r.events,last=a.at(-1),first=a[0],t=first?date(first.at):{s:'',day:'',month:''};
+ return [t.s,t.day,t.month,r.p,r.v,(first?'':'نتیجه ثبت نشده')+a.map((e,k)=>(k?e.at+' • ':'')+e.status+(e.next?' • بازدید بعدی '+e.next:'')+(e.note?' — '+e.note:'')).join('\n')+(r.retry?'\nموعد جدید '+r.retry:''),last?.status==='تأیید'?last.at:'',!last?'':last.status==='تأیید'?'مورد تأیید':last.status==='نقص'?'مورد تأیید نمی‌باشد':'بررسی نشده',a.filter(e=>e.due).at(-1)?.due||'']
 }
 function mail(i,s,list,result){
  const intro='همکار محترم واحد '+units[i]+'\nبا سلام\n';

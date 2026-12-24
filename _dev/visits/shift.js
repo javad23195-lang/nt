@@ -99,7 +99,7 @@ function draw(){
  }
  const pending=read('nt_today_todo_v1',[]).filter(t=>!t.done&&t.date&&t.date<=day);
  if(pending.length)link('یادداشت‌های سررسیدشده • '+pending.length,()=>{personal.open=true;document.getElementById('tList').scrollIntoView()});
- if(actions.children.length===1)actions.append(e('p','در ثبت‌های قابل مشاهده موردی برای اقدام پیدا نشد.'));
+ if(actions.children.length===1)actions.append(e('p','در حال حاضر کاری در نوبت شما نیست.'));
 }
 window.refreshLab=draw;
 new MutationObserver(draw).observe(document.getElementById('tList'),{childList:true});

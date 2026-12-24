@@ -32,3 +32,46 @@ jobs:
           python3 server.py > roles &
           sleep 1
           node full-test.cjs
+      - run: |
+          which libreoffice || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libreoffice-calc)
+          python3 -m pip install pymupdf
+          libreoffice --headless --convert-to pdf grid?.xlsx
+          python3 - <<'PY'
+          import pymupdf as pdf, base64
+          for j in range(5):
+              for kind in ['paper','grid']:
+                  doc=pdf.open(f'{kind}{j}.pdf')
+                  page=doc[0]
+                  print('layout',kind,j,len(doc),page.rect)
+                  assert len(doc)==1 and abs(page.rect.width-842)<3 and abs(page.rect.height-595)<3
+                  img=page.get_pixmap(matrix=pdf.Matrix(1,1),colorspace=pdf.csGRAY)
+                  data=base64.b64encode(img.tobytes('jpeg',jpg_quality=67)).decode()
+                  for n in range(0,len(data),3000): print(f'IMG{kind}{j}',data[n:n+3000])
+          PY
+
+  check:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cached, offline, partial]
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3ec1550436f2ddae5f2e70537dc2eb03c4f117d0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install pillow
+          bash _dev/build.sh
+          node _dev/test/warehouse-alerts.cjs
+          npm install --no-save playwright@1.56.1
+          npx playwright install chromium
+          case "${{ matrix.mode }}" in
+            cached) CACHED=1 node _dev/test/wh-delivery-lab.cjs ;;
+            offline) node _dev/test/wh-delivery-lab.cjs ;;
+            partial) PARTIAL=1 node _dev/test/wh-delivery-lab.cjs ;;
+          esac

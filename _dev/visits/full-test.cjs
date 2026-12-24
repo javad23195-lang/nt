@@ -47,6 +47,19 @@ await row('issue','X1').click();
 await frame(p,3).locator('.slip:focus').waitFor();
 await show(p,0);
 await home.locator('body').evaluate(body=>{
+ const w=body.ownerDocument.defaultView,ls=w.localStorage,day=w.parent.labDay;
+ const keys=['nt_prog_v1','nt_staff_v1','nt_today_todo_v1','nt_anbar_out_v1','nt_svc_v1','nt_tavaqof_v1','nt_moshkel_v1'];
+ const saved=keys.map(k=>ls.getItem(k)),visits=w.parent.labVisits;
+ try{
+  keys.forEach(k=>ls.removeItem(k));w.parent.labVisits=[];
+  ls.setItem('nt_tavaqof_v1',JSON.stringify({[day+'|صبح']:{stops:[{id:'ONLY',dev:'تست الف',from:'07:00',cause:'خرابی موتور'}]}}));
+  w.refreshLab();
+  const mine=body.querySelector('#shiftLab article'),review=body.querySelector('#checkStatus');
+  if(mine.querySelector('button')||mine.querySelector('p')?.textContent!=='در حال حاضر کاری در نوبت شما نیست.'||!review?.querySelector('[data-ref="ONLY"]')||!review.textContent.includes('مسئول نامشخص'))throw Error('review only '+body.querySelector('#shiftLab').innerText);
+ }finally{keys.forEach((k,j)=>saved[j]===null?ls.removeItem(k):ls.setItem(k,saved[j]));w.parent.labVisits=visits;w.refreshLab()}
+});
+console.log('passed unassigned stop only');
+await home.locator('body').evaluate(body=>{
  const w=body.ownerDocument.defaultView,ls=w.localStorage;
  const keys=['nt_tavaqof_v1','nt_svc_v1','nt_daftar_v1','nt_moshkel_v1'];
  const saved=keys.map(k=>ls.getItem(k)),day=w.parent.labDay;
@@ -92,6 +105,32 @@ for(let j=0;j<5;j++){
 }
 });
 console.log('passed 5 empty print and spreadsheet structures');
+const vf=await (await p.locator('#stage iframe').nth(18).elementHandle()).contentFrame();
+const proof=await browser.newPage();
+for(let j=0;j<5;j++){
+ const sample=await vf.evaluate(async j=>{
+  openPlan(j,'1405/09/01');
+  const before=group;
+  try{
+   const base=n=>plan([],j,s,'نمونه '+n,'آزمایشی')[0];
+   const absent=record(base(2),'1405/09/02','عدم حضور','حضور نداشت','');
+   const fault=record(base(3),'1405/09/03','نقص','بررسی دوباره اتصالات و رفع نشتی پیش از تأیید واحد نت لازم است. '.repeat(3),'1405/09/06');
+   const retry=record(fault,'1405/09/05','نقص','نشتی باقی است','1405/09/07');
+   const ok=record(record(base(4),'1405/09/02','نقص','نقص چراغ','1405/09/07'),'1405/09/08','تأیید','رفع شد','');
+   group=[base(1),absent,retry,ok];buildPaper();
+   const paper=document.querySelector('#paper'),buf=await workbook(j,group),book=new ExcelJS.Workbook();await book.xlsx.load(buf);
+   const sh=book.worksheets[0];
+   for(let n=0;n<4;n++){
+    const vals=Array.from(paper.querySelectorAll('tbody tr')[n].cells,c=>c.textContent);
+    if(vals.some((v,k)=>v!==sh.getCell(n+3,k+2).text)||vals[0]!==['','1405/09/02','1405/09/03','1405/09/02'][n]||vals[6]!==(n===3?'1405/09/08':'')||(!n&&(vals[1]||vals[2]))||(n===1&&!vals[5].includes('عدم حضور'))||(n===2&&!vals[5].includes('1405/09/05')))throw Error('date mismatch '+vals);
+   }
+   return {html:'<!doctype html><html dir="rtl" lang="fa"><style>'+document.querySelector('style').textContent+'</style><body>'+paper.outerHTML+'</body></html>',data:Array.from(new Uint8Array(buf))};
+  }finally{group=before;buildPaper()}
+ },j);
+ fs.writeFileSync('grid'+j+'.xlsx',Buffer.from(sample.data));
+ await proof.setContent(sample.html);await proof.pdf({path:'paper'+j+'.pdf',preferCSSPageSize:true});
+}
+await proof.close();console.log('passed five paper and XLSX attempts, pending, recheck, final approval');
 await show(p,6);
 console.log('role',await p.evaluate(()=>[typeof ntWs,window.ntWs?.cur]));
 await p.evaluate(()=>{window.ntWs={cur:'wh'};frames[6].contentWindow.anFlowDraw()});
