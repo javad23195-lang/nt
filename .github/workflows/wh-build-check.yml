@@ -1,26 +1,30 @@
-name: Verify warehouse release build
+name: Verify warehouse release on Pages
 on:
   push:
     branches: [maintenance/build-wh-cf6762a-77b9]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: |
-          python3 -m pip install pillow
-          bash _dev/build.sh
-          grep -Fq 'name="nt-build" content="77b9c451af56fe99"' _dev/out.html
-          sha256sum _dev/out.html
-          git hash-object _dev/out.html
-      - name: Store verified output as an unreferenced blob
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Compare served HTML to approved build without executing the application
         run: |
-          python3 -c 'import json,base64;print(json.dumps(dict(content=base64.b64encode(open("_dev/out.html","rb").read()).decode(),encoding="base64")))' | gh api --method POST repos/$GITHUB_REPOSITORY/git/blobs --input - --jq .sha > /tmp/sha
-          test "$(cat /tmp/sha)" = "$(git hash-object _dev/out.html)"
-          echo "VERIFIED $(cat /tmp/sha)"
+          python3 - <<'PY'
+          from urllib.request import urlopen,Request
+          import re,hashlib,time
+          url='https://javad23195-lang.github.io/nt/%D8%B3%D8%A7%D9%85%D8%A7%D9%86%D9%87-%D9%86%D8%AA.html'
+          for i in range(25):
+              try:
+                  with urlopen(Request(url,headers={'Cache-Control':'no-cache'}),timeout=15) as r:
+                      data=r.read()
+                      digest=hashlib.sha256(data).hexdigest()
+                      build=re.search(rb'<meta name="nt-build" content="([a-f0-9]+)"',data)[1].decode()
+                      print('LIVE',r.status,build,digest,len(data),r.geturl(),flush=True)
+                      if r.status==200 and build=='77b9c451af56fe99' and digest=='f7c03a0230876c0e10799a1b4cf84e14c9564118ca80ecfb117cd0fdcd7cfd44':
+                          break
+              except Exception as e: print(str(e))
+              time.sleep(10)
+          else: raise SystemExit('Pages did not serve expected bytes')
+          PY
