@@ -445,6 +445,12 @@ function flowDraw(){ updateAlertButton(); restoreDraft(); try{ devChips(); }catc
   if(!keeper()) $('mnCard').hidden=true;
   voucherDraw();
 }
+// NT replaces the warehouse iframe on sync. Keep selections only in this tab.
+const partialVouchers=(P()||window).ntVoucherSelections??=new Map();
+const voucherSnapshot=list=>JSON.stringify(list.map(r=>JSON.stringify([
+  r.id,r.batch,r.doc,r.dev,r.date,r.item,r.qty,r.code??'',r.u??'',uOf(r),cOf(r),
+  r.svc,r.rep,r.slipSend,r.slipSendFrom,r.codeSend,r.codeSendFrom,r.voucherDoc
+])).sort());
 function voucherDraw(){
   const box=$('voucher');
   box.hidden=!canW()||!keeper();
@@ -458,7 +464,9 @@ function voucherDraw(){
   }
   box.innerHTML='<h2>آماده صدور حواله</h2>';
   if(!groups.size)box.insertAdjacentText('beforeend','برگه‌ای منتظر صدور حواله نیست.');
-  for(const rows of groups.values()){
+  for(const [group,rows] of groups){
+    const key=JSON.stringify([S()?.cfg?.d,S()?.cfg?.uid,group]);
+    const snapshot=voucherSnapshot(rows);
     const section=document.createElement('section');
     section.dataset.voucherGroup='';
     const batch=rows[0].batch,doc=rows[0].doc;
@@ -470,21 +478,44 @@ function voucherDraw(){
       '<button class="qgo" data-issued>حواله را کشیدم</button>';
     const button=section.querySelector('[data-issued]');
     const inputs=[...section.querySelectorAll('[data-issue]')];
+    const previous=partialVouchers.get(key);
+    if(previous&&previous.snapshot!==snapshot){
+      button.textContent='برگه تغییر کرده است؛ بررسی دوباره '+fa(rows.length)+' قلم';
+      inputs.forEach(el=>el.disabled=true);
+      button.onclick=()=>{
+        if(!section.isConnected)return;
+        partialVouchers.delete(key);voucherDraw();
+      };
+      box.appendChild(section);
+      continue;
+    }
+    inputs.forEach(el=>el.checked=!!previous?.ids.has(el.dataset.issue));
     const picked=()=>inputs.filter(el=>el.checked);
     section.onchange=()=>{
       const n=picked().length;
-      button.textContent=n?'تأیید حواله '+fa(n)+' قلم انتخاب‌شده':'حواله را کشیدم';
+      if(n)partialVouchers.set(key,{snapshot,ids:new Set(picked().map(el=>el.dataset.issue))});
+      else partialVouchers.delete(key);
+      button.textContent=n?'تأیید حواله '+fa(n)+' قلم انتخاب‌شده':'حواله را کشیدم · '+fa(rows.length)+' قلم';
     };
+    section.onchange();
     button.onclick=()=>{
       if(!section.isConnected||!canW()||!keeper()||button.disabled)return;
       const selected=picked();
       const targets=selected.length?selected:inputs;
       const current=outRows.filter(r=>r.batch===batch&&r.doc===doc&&!r.back&&r.voucherDoc!==doc);
       const matches=targets.map(el=>current.find(r=>String(r.id)===el.dataset.issue));
-      if(current.length!==inputs.length||matches.some(r=>!r)||new Set(matches).size!==targets.length){
+      let stored;
+      try{stored=JSON.parse(localStorage.getItem(OKEY)).rows}catch{}
+      if(!Array.isArray(stored)||JSON.stringify(stored)!==JSON.stringify(outRows)){
+        return say('اطلاعات تغییر کرده است. قبل از تأیید برگه را دوباره باز کنید.',true);
+      }
+      if(voucherSnapshot(current)!==snapshot||current.length!==inputs.length||
+         new Set(current.map(r=>String(r.id))).size!==inputs.length||
+         matches.some(r=>!r)||new Set(matches).size!==targets.length||
+         (!selected.length&&partialVouchers.has(key))){
         voucherDraw();return say('برگه تغییر کرده است. دوباره بررسی کنید.',true);
       }
-      button.disabled=true;
+      button.disabled=true;partialVouchers.delete(key);
       for(const r of matches)Object.assign(r,{voucherDoc:r.doc,voucherAt:todayKey(),voucherBy:me()});
       render();
     };

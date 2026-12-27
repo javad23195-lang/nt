@@ -1,0 +1,27 @@
+name: Verify warehouse release build
+on:
+  push:
+    branches: [maintenance/build-wh-b760d2a-6fd1]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install pillow
+          bash _dev/build.sh
+          grep -Fq 'name="nt-build" content="6fd1189a60b1c820"' _dev/out.html
+          echo 'b6d26b2263e1c4250a2cf11326d6aa026d569bf1fad1f2ac2cd6ddbafcea24f3  _dev/out.html' | sha256sum -c -
+          sha256sum _dev/out.html
+          git hash-object _dev/out.html
+      - name: Store verified output as an unreferenced blob
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -c 'import json,base64;print(json.dumps(dict(content=base64.b64encode(open("_dev/out.html","rb").read()).decode(),encoding="base64")))' | gh api --method POST repos/$GITHUB_REPOSITORY/git/blobs --input - --jq .sha > /tmp/sha
+          test "$(cat /tmp/sha)" = "$(git hash-object _dev/out.html)"
+          echo "VERIFIED $(cat /tmp/sha)"
