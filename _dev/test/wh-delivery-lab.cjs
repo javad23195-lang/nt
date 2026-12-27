@@ -311,6 +311,29 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   w=await view(wh,true);
   const picks=w.locator('[data-issue][value="00123"]'), issue=w.locator('[data-issued]');
   check(await picks.count()===2&&await issue.isVisible(),'both lines visible in warehouse after reload');
+  if(process.env.RACE){
+    const fixed=process.env.RACE==='fixed';
+    const id=await picks.first().getAttribute('data-issue');
+    const chosen=()=>fr(wh).locator('[data-issue][data-issue="'+id+'"]');
+    await chosen().check();
+    const before=await wh.locator('iframe.on').elementHandle();
+    // Trigger an actual remote import through NT's sync engine, not a local redraw.
+    await pm.evaluate(()=>{
+      const k='nt_anbar_out_v1',data=JSON.parse(localStorage.getItem(k));
+      data.rows.push({...data.rows[0],id:'second-id',batch:'second-batch',codeSend:'second-dispatch',slipSend:'second-slip'});
+      localStorage.setItem(k,JSON.stringify(data));ntSync.touch([k]);
+    });
+    await expect(async()=> (await rows(wh)).length===3&&await fr(wh).locator('[data-issued]').count()===2,'second batch arrived through sync');
+    check(!await before.evaluate(f=>f.isConnected),'sync replaced warehouse iframe');
+    const retained=await chosen().isChecked();
+    log('partial selection after sync '+retained);
+    await chosen().locator('xpath=ancestor::section[1]').locator('[data-issued]').click();
+    const confirmed=(await rows(wh)).filter(r=>r.voucherDoc).map(r=>r.id);
+    log('issued after sync '+confirmed.length);
+    check(!confirmed.includes('second-id'),'same doc different batch untouched');
+    if(fixed){assert(retained);assert.deepEqual(confirmed,[id])}
+    await br.close();process.exit(0);
+  }
   check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم · ۲ قلم','one action for batch');
   check(await w.locator('[data-issue]:checked').count()===0,'no preselection');
   if(review){
