@@ -331,7 +331,25 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     const confirmed=(await rows(wh)).filter(r=>r.voucherDoc).map(r=>r.id);
     log('issued after sync '+confirmed.length);
     check(!confirmed.includes('second-id'),'same doc different batch untouched');
-    if(fixed){assert(retained);assert.deepEqual(confirmed,[id])}
+    if(fixed){
+      assert(retained);assert.deepEqual(confirmed,[id]);
+      await expect(async()=> (await rows(pm)).some(r=>r.id===id&&r.voucherDoc),'partial returned before concurrent edit');
+      const other=()=>fr(wh).locator('[data-issue="second-id"]');
+      await other().check();
+      const priorFrame=await wh.locator('iframe.on').elementHandle();
+      await pm.evaluate(()=>{
+        const k='nt_anbar_out_v1',data=JSON.parse(localStorage.getItem(k));
+        Object.assign(data.rows.find(r=>r.id==='second-id'),{qty:99,code:'009',u:'kg'});
+        localStorage.setItem(k,JSON.stringify(data));ntSync.touch([k]);
+      });
+      const action=()=>other().locator('xpath=ancestor::section[1]').locator('[data-issued]');
+      await expect(async()=> (await rows(wh)).some(r=>r.id==='second-id'&&r.qty===99&&r.code==='009'&&r.u==='kg')&&
+        (await action().innerText({timeout:800})).includes('بررسی دوباره'),'remote change invalidates selection and requires review');
+      check(!await priorFrame.evaluate(f=>f.isConnected),'actual sync rebuilt changed sheet');
+      await action().click();
+      assert.deepEqual((await rows(wh)).filter(r=>r.voucherDoc).map(r=>r.id),[id]);
+      check((await action().innerText()).includes('۱ قلم'),'review does not issue; current count shown');
+    }
     await br.close();process.exit(0);
   }
   check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم، ۲ قلم','one action for batch');
@@ -370,6 +388,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       for(const [field,value] of Object.entries({qty:99,code:'other',u:'other',item:'changed',dev:'changed',id:'changed'})){
         reset();outRows[0][field]=value;submit();result[field]=done().length;
       }
+      reset();outRows.push({...saved[0],id:'additional'});save();submit();result.added=done().length;
       reset();select();const selected=box().querySelector(':checked').dataset.issue;
       render();submit();result.redraw=done().length;
       if(result.redraw===1&&done()[0]!==selected)throw Error('wrong partial ID');
@@ -385,7 +404,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     if(process.env.REVIEW==='fixed'){
       assert.deepEqual(generated,[1,1,1,2]);
       assert.deepEqual(receipts,[true,false,false,false,true,false,false]);
-      assert.deepEqual(results,{qty:0,code:0,u:0,item:0,dev:0,id:0,redraw:1,changedSelection:0,storage:0,sameDoc:2,storedAndMemory:0});
+      assert.deepEqual(results,{qty:0,code:0,u:0,item:0,dev:0,id:0,added:0,redraw:1,changedSelection:0,storage:0,sameDoc:2,storedAndMemory:0});
     }
     await br.close();process.exit(0);
   }
