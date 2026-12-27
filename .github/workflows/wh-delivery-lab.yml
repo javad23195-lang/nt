@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [race]
+        mode: [race, probe, cached, offline, partial, legacy]
     timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
@@ -31,8 +31,7 @@ jobs:
           npx playwright install chromium
           export NT_BASELINE=/tmp/nt-base.html
           case "${{ matrix.mode }}" in
-            race) git show 'c18b9227e86ff05c302ac3aad97184795e917136:سامانه-نت.html' > _dev/out.html
-                  NT_BASELINE= RACE=observe node _dev/test/wh-delivery-lab.cjs ;;
+            race) NT_BASELINE= RACE=fixed node _dev/test/wh-delivery-lab.cjs ;;
             probe) NT_BASELINE= REVIEW=fixed node _dev/test/wh-delivery-lab.cjs ;;
             legacy) LEGACY=1 node _dev/test/wh-delivery-lab.cjs ;;
             cached) CACHED=1 node _dev/test/wh-delivery-lab.cjs ;;

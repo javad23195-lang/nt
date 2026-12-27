@@ -445,7 +445,8 @@ function flowDraw(){ updateAlertButton(); restoreDraft(); try{ devChips(); }catc
   if(!keeper()) $('mnCard').hidden=true;
   voucherDraw();
 }
-const partialVouchers=new Map();
+// NT replaces the warehouse iframe on sync. Keep selections only in this tab.
+const partialVouchers=(P()||window).ntVoucherSelections??=new Map();
 const voucherSnapshot=list=>JSON.stringify(list.map(r=>JSON.stringify([
   r.id,r.batch,r.doc,r.dev,r.date,r.item,r.qty,r.code??'',r.u??'',uOf(r),cOf(r),
   r.svc,r.rep,r.slipSend,r.slipSendFrom,r.codeSend,r.codeSendFrom,r.voucherDoc
@@ -463,7 +464,8 @@ function voucherDraw(){
   }
   box.innerHTML='<h2>آماده صدور حواله</h2>';
   if(!groups.size)box.insertAdjacentText('beforeend','برگه‌ای منتظر صدور حواله نیست.');
-  for(const [key,rows] of groups){
+  for(const [group,rows] of groups){
+    const key=JSON.stringify([S()?.cfg?.d,S()?.cfg?.uid,group]);
     const snapshot=voucherSnapshot(rows);
     const section=document.createElement('section');
     section.dataset.voucherGroup='';

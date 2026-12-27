@@ -334,7 +334,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
     if(fixed){assert(retained);assert.deepEqual(confirmed,[id])}
     await br.close();process.exit(0);
   }
-  check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم · ۲ قلم','one action for batch');
+  check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم، ۲ قلم','one action for batch');
   check(await w.locator('[data-issue]:checked').count()===0,'no preselection');
   if(review){
     await connection(wh,true);
