@@ -1,0 +1,39 @@
+name: Warehouse receipt sandbox
+on:
+  push:
+    branches: [maintenance/warehouse-snapshot-review]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [probe]
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 40
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install pillow
+          git show '5294478a5acf64d3ae6a47181a1cde1b3520dc50:سامانه-نت.html' > /tmp/nt-base.html
+          git diff --name-only 5294478a5acf64d3ae6a47181a1cde1b3520dc50 HEAD
+          bash _dev/build.sh
+          sha256sum /tmp/nt-base.html _dev/out.html
+          node _dev/test/warehouse-alerts.cjs
+          npm install --no-save playwright@1.56.1
+          npx playwright install chromium
+          export NT_BASELINE=/tmp/nt-base.html
+          case "${{ matrix.mode }}" in
+            probe) REVIEW=1 node _dev/test/wh-delivery-lab.cjs ;;
+            legacy) LEGACY=1 node _dev/test/wh-delivery-lab.cjs ;;
+            cached) CACHED=1 node _dev/test/wh-delivery-lab.cjs ;;
+            offline) node _dev/test/wh-delivery-lab.cjs ;;
+            partial) PARTIAL=1 node _dev/test/wh-delivery-lab.cjs ;;
+          esac
