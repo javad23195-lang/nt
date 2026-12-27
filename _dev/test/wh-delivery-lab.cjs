@@ -311,7 +311,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   w=await view(wh,true);
   const picks=w.locator('[data-issue][value="00123"]'), issue=w.locator('[data-issued]');
   check(await picks.count()===2&&await issue.isVisible(),'both lines visible in warehouse after reload');
-  check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم','one action for batch');
+  check(await issue.count()===1&&await issue.innerText()==='حواله را کشیدم · ۲ قلم','one action for batch');
   check(await w.locator('[data-issue]:checked').count()===0,'no preselection');
   if(review){
     await connection(wh,true);
@@ -323,6 +323,18 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       return [test(r,r),test(r,{...r,code:'002'}),test(r,{...r,u:'kg'}),test(r,{...r,qty:99}),test(old,{...old,u:'',code:null}),test(old,r),test({...r,code:'1'},r)];
     },x);
     log('receipt comparisons '+JSON.stringify(receipts));
+    const generated=await wh.evaluate(()=>{
+      const k='nt_anbar_out_v1',ak='nt_wh_receipts_v1',s=localStorage.getItem(k),saved=localStorage.getItem(ak);
+      try{
+        return [{code:'009'},{u:'kg'},{qty:99},{}].map(patch=>{
+          const data=JSON.parse(s),row=data.rows.find(r=>r.code==='001');
+          Object.assign(row,patch);localStorage.setItem(k,JSON.stringify(data));localStorage.setItem(ak,'{}');
+          whAlerts.updateDelivery();
+          return Object.keys(JSON.parse(localStorage.getItem(ak))).length;
+        });
+      }finally{localStorage.setItem(k,s);localStorage.setItem(ak,saved)}
+    });
+    log('ACK counts with one changed line '+JSON.stringify(generated));
     const wf=await (await wh.locator('iframe.on').elementHandle()).contentFrame();
     const results=await wf.evaluate(()=>{
       const saved=structuredClone(outRows);
@@ -335,17 +347,22 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       for(const [field,value] of Object.entries({qty:99,code:'other',u:'other',item:'changed',dev:'changed',id:'changed'})){
         reset();outRows[0][field]=value;submit();result[field]=done().length;
       }
-      reset();select();render();submit();result.redraw=done().length;
+      reset();select();const selected=box().querySelector(':checked').dataset.issue;
+      render();submit();result.redraw=done().length;
+      if(result.redraw===1&&done()[0]!==selected)throw Error('wrong partial ID');
       reset();select();outRows[0].qty=99;render();submit();result.changedSelection=done().length;
       reset();const stored=JSON.parse(localStorage.getItem(OKEY));stored.rows[0].qty=99;
       parent.localStorage.setItem(OKEY,JSON.stringify(stored));submit();result.storage=done().length;
       reset();submit();result.sameDoc=done().length;
+      if(done().includes('different'))throw Error('cross-batch voucher');
+      reset();outRows[0].u='changed';save();submit();result.storedAndMemory=done().length;
       return result;
     });
     log('voucher outcomes '+JSON.stringify(results));
     if(process.env.REVIEW==='fixed'){
+      assert.deepEqual(generated,[1,1,1,2]);
       assert.deepEqual(receipts,[true,false,false,false,true,false,false]);
-      assert.deepEqual(results,{qty:0,code:0,u:0,item:0,dev:0,id:0,redraw:1,changedSelection:0,storage:0,sameDoc:2});
+      assert.deepEqual(results,{qty:0,code:0,u:0,item:0,dev:0,id:0,redraw:1,changedSelection:0,storage:0,sameDoc:2,storedAndMemory:0});
     }
     await br.close();process.exit(0);
   }
