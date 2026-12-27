@@ -289,7 +289,7 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
   await status(pm,pending);
   check(!await count(wh),'no code alert until warehouse imports');
   if(review){
-    await backup.context().setOffline(false);const bw=await view(backup,true);
+    await backup.context().setOffline(false);const bw=await activate(backup,true);
     await until(backup,coded,'backup imports same coded rows');
     await expect(async()=>await bw.locator('[data-issue]').count()===2,'backup sees voucher');
     const data=await backup.evaluate(()=>{whAlerts.updateDelivery();return [whAlerts.settings('wh').count,Object.keys(JSON.parse(localStorage.getItem('nt_wh_receipts_v1')||'{}')).filter(x=>x.startsWith('codeSend:')).length]});
@@ -337,13 +337,15 @@ const JT=(()=>{ const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:
       }
       reset();select();render();submit();result.redraw=done().length;
       reset();select();outRows[0].qty=99;render();submit();result.changedSelection=done().length;
+      reset();const stored=JSON.parse(localStorage.getItem(OKEY));stored.rows[0].qty=99;
+      parent.localStorage.setItem(OKEY,JSON.stringify(stored));submit();result.storage=done().length;
       reset();submit();result.sameDoc=done().length;
       return result;
     });
     log('voucher outcomes '+JSON.stringify(results));
     if(process.env.REVIEW==='fixed'){
       assert.deepEqual(receipts,[true,false,false,false,true,false,false]);
-      assert.deepEqual(results,{qty:0,code:0,u:0,item:0,dev:0,id:0,redraw:1,changedSelection:0,sameDoc:2});
+      assert.deepEqual(results,{qty:0,code:0,u:0,item:0,dev:0,id:0,redraw:1,changedSelection:0,storage:0,sameDoc:2});
     }
     await br.close();process.exit(0);
   }
