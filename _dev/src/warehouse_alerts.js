@@ -81,7 +81,8 @@ const receiptKey='nt_wh_receipts_v1';
 function sameDelivery(a,b,leg){
  return !!a&&!!b&&a.id===b.id&&a.batch===b.batch&&a[leg]===b[leg]&&
    a[leg+'From']===b[leg+'From']&&a.dev===b.dev&&a.date===b.date&&a.item===b.item&&
-   String(a.qty)===String(b.qty)&&(leg!=='codeSend'||(a.doc&&a.doc===b.doc));
+   String(a.qty)===String(b.qty)&&
+   String(a.code??'')===String(b.code??'')&&String(a.u??'')===String(b.u??'')&&(leg!=='codeSend'||(a.doc&&a.doc===b.doc));
 }
 function deliveryState(){
  const c=context(),sync=window.ntSync;
