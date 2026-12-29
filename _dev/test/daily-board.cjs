@@ -1,0 +1,57 @@
+const assert=require('node:assert/strict'),{suite,A,B,C,D,E,date,task,key}=require('./day-browser.cjs');
+const db={[date]:{tasks:[task(0),task(1,{kind:'EM',dur:'',ppl:'1',sta:'درحال انجام',done:false}),task(2,{dur:'1:20',ppl:'3'}),task(3,{kind:'EM',dur:'0:00',ppl:'0',sta:'انجام نشده',done:false}),task(4,{kind:'',sta:'',done:false,dur:'',ppl:''})]},'1405/09/18':{tasks:[task(2,{id:'prev',act:''})]}};
+suite(async open=>{
+ const {p,el,load,read,shot,daily,context}=await open(db);
+ const field=(i,k)=>el('[data-id="t'+i+'"] [data-inline="'+k+'"]');
+ await el('.dayRow').first().waitFor();await shot('desktop');
+ assert.equal(await el('.dayRow').count(),5);
+ assert.match(await el('#dayTotals').innerText(),/۱٫۵/);
+ await el('#historyToggle').click();await el('#missingFilter').click();await shot('repair');
+ assert.equal(await el('.dayRow').count(),2);
+ assert.equal(await el('#dateResults [data-repair="0"]').count(),5);
+ await el('#nextMissing').click();assert.equal(await daily('document.activeElement.dataset.inline'),'sta');
+ await el('#allAgain').click();await el('#closePane').click();
+ await p.setViewportSize({width:390,height:844});await el('[data-id=t2] .device').click();await daily('window.scrollTo(0,0)');await p.waitForTimeout(500);await shot('mobile');await daily("document.querySelector('.dayRow').scrollIntoView()");await p.waitForTimeout(500);await shot('mobile-cards');
+ assert.ok(await daily('document.documentElement.scrollWidth<=innerWidth'));
+ await field(0,'kind').selectOption('EM');
+ await p.waitForFunction(k=>JSON.parse(localStorage[k])['1405/09/21'].tasks[0].kind==='EM',key);
+ await field(0,'act').selectOption('موتور و قطعات');
+ await p.waitForFunction(k=>JSON.parse(localStorage[k])['1405/09/21'].tasks[0].act==='موتور و قطعات',key);
+ await p.setViewportSize({width:1366,height:768});
+ await field(1,'dur').fill('400');await field(1,'dur').press('Tab');
+ await p.waitForFunction(k=>JSON.parse(localStorage[k])['1405/09/21'].tasks[1].dur==='4:00',key);
+ assert.deepEqual((await read())[date].tasks[1].custom,{preserve:7});
+ await load();assert.equal(await field(1,'dur').inputValue(),'04:00');
+ await field(4,'sta').selectOption('انجام شده');
+ await p.waitForFunction(k=>JSON.parse(localStorage[k])['1405/09/21'].tasks[4].done,key);
+ await el('#devSearch').fill('لودر');assert.equal(await el('.dayRow').count(),1);
+ await el('#devSearch').fill('');await el('#dqOpen').click();
+ await el('#dqDate').fill('1405/09/22');
+ await el('#dqText').fill([A+' | بازدید و تنظیم ترمز | انجام شده | 0:45 | 2 | بازدید | PM',B+' | بازدید شیلنگ | درحال انجام | 0:20 | 1 | | EM',B+' | بازدید شیلنگ | درحال انجام | 0:20 | 1 | سیستم هیدرولیک | PM'].join('\n'));
+ await el('#dqPaste').click();
+ const q=(i,k)=>el('[data-row="'+i+'"] [data-col="'+k+'"]');
+ await q(1,'act').press('Control+d');assert.equal(await q(1,'act').inputValue(),'بازدید');await el('[data-separate]').waitFor();await shot('fill-down');
+ const draft=()=>p.evaluate(()=>JSON.parse(localStorage[Object.keys(localStorage).find(k=>k.startsWith('daily-quick:'))]));
+ const original=(await draft()).rows;
+ await q(0,'act').press('Control+d');assert.equal(await q(0,'act').inputValue(),'بازدید');
+ for(const k of ['dev','prog','dur','sta','ppl','act','kind']){
+   const prev=(await draft()).rows;
+   await q(2,k).press('Control+d');
+   const after=(await draft()).rows;
+   assert.deepEqual(after[2],{...prev[2],[k]:prev[1][k]});
+   assert.equal(await q(2,k).evaluate(x=>x===x.ownerDocument.activeElement),true);
+ }
+ await q(0,'ppl').fill('');await q(1,'ppl').press('Control+d');assert.equal(await q(1,'ppl').inputValue(),'1');
+ await q(0,'ppl').fill('2');
+ const prevented=await q(1,'ppl').evaluate(x=>!x.dispatchEvent(new KeyboardEvent('keydown',{key:'ی',code:'KeyD',ctrlKey:true,bubbles:true,cancelable:true})));
+ assert.ok(prevented);assert.equal(await q(1,'ppl').inputValue(),'2');
+ assert.equal(await el('#dqText').evaluate(x=>x.dispatchEvent(new KeyboardEvent('keydown',{key:'d',code:'KeyD',ctrlKey:true,bubbles:true,cancelable:true}))),true);
+ await el('[data-pick="0"]').click();await el('#dqCommit').click();
+ await el('#dqLocal').filter({hasText:'محلی'}).waitFor();
+ assert.deepEqual((await read())['1405/09/22'].tasks.map(t=>t.id),[original[1].id]);
+ await el('#dqClose').click();await el('#historyToggle').click();
+ await el('[data-date="1405/09/18"]').click();await el('#dqOpen').click();
+ assert.equal(await el('#dqDate').inputValue(),'1405/09/22');
+ await load();await el('#dqOpen').click();assert.equal((await draft()).rows.length,2);
+ console.log('PASS desktop, mobile, range, next missing, all five required fields, edit, filter, Ctrl+D seven columns, Persian KeyD event, empty/first/outside, selection, dated draft');
+}).catch(e=>{console.error(e);process.exitCode=1})

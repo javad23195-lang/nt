@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict'),{suite,date,task,list,key}=require('./day-browser.cjs');
+const dev='نمونه WA470',other='نمونه PC290';
+list.push(dev,other);
+const hidden=task(1,{dev:other,kind:'',foreign:true});
+const db={[date]:{tasks:[task(0,{dev}),hidden],internal:{unknown:true}}};
+suite(async open=>{
+ const {p,el,load,read,daily}=await open(db);
+ await p.evaluate(()=>{const cfg=JSON.parse(localStorage.ntsync_cfg_v1);cfg.dept='تولید';localStorage.ntsync_cfg_v1=JSON.stringify(cfg)});
+ await load();
+ assert.equal(await el('.dayRow').count(),1);
+ assert.equal(await el('#nAll').innerText().then(x=>x.trim()),'۱');
+ assert.match(await el('#missingFilter').innerText(),/۰/);
+ await el('#historyToggle').click();
+ assert.equal(await el('[data-date="'+date+'"]').getAttribute('data-repair'),'0');
+ assert.doesNotMatch(await daily('sheetHTML()+shiftText()'),/PC290/);
+ const field=el('[data-inline=ppl]');
+ await field.fill('۳');await field.press('Enter');
+ await p.waitForFunction(k=>JSON.parse(localStorage[k])['1405/09/21'].tasks[0].ppl==='3',key);
+ const changed=structuredClone(db);changed[date].tasks[0].ppl='3';
+ assert.deepEqual(await read(),changed);
+ await field.fill('7');await p.evaluate(()=>ntSync.cfg.acl['برنامه روزانه']='r');
+ await field.press('Tab');assert.deepEqual(await read(),changed);
+ await load();assert.equal(await field.inputValue(),'3');
+ console.log('PASS department, scoped counters / history / summary / A5, inline write, permission revoked mid-edit, hidden fields, refresh');
+}).catch(e=>{console.error(e);process.exitCode=1});

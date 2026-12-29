@@ -194,4 +194,58 @@ patch("برنامه روزانه", "function refreshCases(ref){", """function co
  return hits.length===1&&hits[0].state!=='بسته'?t.caseRef:'';
 }
 function refreshCases(ref){""")
+# Reading report readiness must not migrate old records during render.
+patch("برنامه روزانه", "if(!t.sta&&t.done) t.sta='انجام شده'; return REQ.every(k=>t[k]);",
+      "return REQ.every(k=>k==='sta'?staOf(t):t[k]);")
+patch("برنامه روزانه", "REQ.filter(f=>!t[f])", "REQ.filter(f=>!(f==='sta'?staOf(t):t[f]))")
+patch("برنامه روزانه", "REQ.filter(k=>!t[k])", "REQ.filter(k=>!(k==='sta'?staOf(t):t[k]))")
+patch("برنامه روزانه", "F_AB, t.sta, F_AD", "F_AB, staOf(t), F_AD")
+patch("برنامه روزانه", "esc(t.sta)", "esc(staOf(t))")
+# The daily screen renders on startup. Never write an empty or stale snapshot back.
+patch("برنامه روزانه", "function load(){", """let dailyRaw, dailyReady=false, dailyReading=true;
+function dailyRead(raw){
+ const value=raw===null?{}:JSON.parse(raw);
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+    Object.values(value).some(day=>!day||!Array.isArray(day.tasks)||day.tasks.some(t=>!t||typeof t!=='object')))
+   throw Error('invalid daily data');
+ return value;
+}
+function load(){""")
+patch("برنامه روزانه", "const raw=SS.getItem(SKEY); if(raw){const o=JSON.parse(raw); if(o&&typeof o==='object') db=o;}",
+      "dailyRaw=SS.getItem(SKEY); db=dailyRead(dailyRaw); dailyReady=true;")
+patch("برنامه روزانه", "SS.setItem(SKEY,JSON.stringify(db));", """if(dailyReading)return;
+    if(!dailyReady||dailyRaw!==SS.getItem(SKEY)){
+      $('saveTxt').textContent='اطلاعات تغییر کرده یا خوانده نشد؛ صفحه را تازه کنید';return;
+    }
+    const next=JSON.stringify(db);
+    if(next!==dailyRaw){ SS.setItem(SKEY,next); dailyRaw=next; }""")
+patch("برنامه روزانه", "try{ render(); }catch(e){}\n</script>",
+      "try{ render(); }catch(e){}\ndailyReading=false;\n"+Path(__file__).with_name("daily_quick.js").read_text(encoding="utf-8")+"\n"+Path(__file__).with_name("daily_board.js").read_text(encoding="utf-8")+"\n</script>")
+
+day_name="برنامه روزانه"
+def day_patch(old,new):
+    patch(day_name,old,new)
+
+day_patch("const $ = id=>document.getElementById(id);",Path(__file__).with_name('daily_access.js').read_text(encoding='utf-8')+"\nconst $ = id=>document.getElementById(id);")
+day_patch("db=dailyRead(dailyRaw)", "db=dayView(dailyRead(dailyRaw))")
+day_patch("if(dailyReading)return;", "if(dailyReading||!dayWritable())return;")
+day_patch("const next=JSON.stringify(db);", "const next=JSON.stringify(wholeDays());")
+day_patch("if(next!==dailyRaw){ SS.setItem", "if(next!==dailyRaw&&dayWritable()&&SS.getItem(SKEY)===dailyRaw){ SS.setItem")
+day_patch("function render(){", "function render(){ if(!checkDayScope())return;")
+day_patch("try{ reportPreview(); }catch(e){} save();", "try{ reportPreview(); }catch(e){} dayPermissions();save();")
+day_patch("function rulesSave(){", "function rulesSave(){ if(!dayWritable()||limitedDay)return;")
+day_patch("rulesLoad();", "rulesLoad(); if(limitedDay)RULES=RULES.filter(r=>dayDevice(r.dev));")
+for signature,dev in [("const ref=$('caseChoice').value;","cDev.val()"),("const rec={dev:cFDev.val()", "cFDev.val()"),("const rec={dev:cPDev.val()", "cPDev.val()"),("cur().tasks.push({id:'t'+Date.now()", "r.dev")]:
+    day_patch(signature,"if(!dayWritable()||!dayDevice("+dev+"))return say('مجوز ثبت برای این دستگاه ندارید',true);\n  "+signature)
+day_patch("if(k) delete db[k];", "if(limitedDay||!dayWritable())return; if(k) delete db[k];")
+day_patch("dailyReading=false;", "dailyReading=false; dayPermissions();")
+
+day_patch("show.length ? show.map(trow).join('')", "window.dayGrid ? dayGrid(show) : show.length ? show.map(trow).join('')")
+day_patch("dayPermissions();save();","dayPermissions();save();window.dayRefresh?.();")
+day_patch("if(filter==='wait')", "if(filter==='missing')return !repComplete(t); if(filter==='wait')")
+day_patch("const WD=['ش','ی','د','س','چ','پ','ج']", "const WD=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه']")
+day_patch("function pGo(k){", "function pGo(k){ window.dayReset?.();")
+day_patch("repOpen=first.t.id; render();", "pOpen=repOpen=first.t.id; render();")
+
+day_patch("</head>\n<body>", "<style>"+Path(__file__).with_name("daily_board.css").read_text(encoding="utf-8")+"</style></head>\n<body>")
 path.write_text(html[:start]+json.dumps(docs,ensure_ascii=False)+html[end:],encoding='utf-8')
