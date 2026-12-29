@@ -220,7 +220,7 @@ patch("برنامه روزانه", "SS.setItem(SKEY,JSON.stringify(db));", """if
     const next=JSON.stringify(db);
     if(next!==dailyRaw){ SS.setItem(SKEY,next); dailyRaw=next; }""")
 patch("برنامه روزانه", "try{ render(); }catch(e){}\n</script>",
-      "try{ render(); }catch(e){}\ndailyReading=false;\n"+Path(__file__).with_name("daily_quick.js").read_text(encoding="utf-8")+"\n"+Path(__file__).with_name("daily_board.js").read_text(encoding="utf-8")+"\n</script>")
+      "try{ render(); }catch(e){}\ndailyReading=false;\n"+Path(__file__).with_name("daily_quick.js").read_text(encoding="utf-8")+"\n"+Path(__file__).with_name("daily_board.js").read_text(encoding="utf-8")+"\n"+Path(__file__).with_name("daily_add.js").read_text(encoding="utf-8")+"\n</script>")
 
 day_name="برنامه روزانه"
 def day_patch(old,new):
@@ -248,4 +248,26 @@ day_patch("function pGo(k){", "function pGo(k){ window.dayReset?.();")
 day_patch("repOpen=first.t.id; render();", "pOpen=repOpen=first.t.id; render();")
 
 day_patch("</head>\n<body>", "<style>"+Path(__file__).with_name("daily_board.css").read_text(encoding="utf-8")+"</style></head>\n<body>")
+# Reuse the daily sheet, its controls and the existing weekly record schema.
+page=base64.b64decode(next(d for d in docs if d['name']==day_name)['b64']).decode()
+weekly=page[page.index('function wkRender(){'):page.index('/* ---------- معوق از روزهای قبل')]
+record=weekly[weekly.index("c.tasks.push("):weekly.index("    n++;")]
+day_patch("try{ wkRender(); }catch(e){}", "")
+day_patch("dayPermissions();save();window.dayRefresh?.();","dayPermissions();save();window.dayRefresh?.();window.addRefresh?.();")
+day_patch(weekly, "function appendRule(c,r){\n"+record+"}\n")
+day_patch("let wkPending=[];", "")
+day_patch("function todayRules(){", "function todayRules(pattern){")
+day_patch("const wd=weekdayOf(k), mp=monthPart(k);","const wd=pattern??weekdayOf(k), mp=monthPart(k);")
+day_patch("if(g) g.addEventListener('click',()=>$('bWkAdd').click());","if(g) g.addEventListener('click',()=>$('weekly').click());")
+day_patch("pKindSet(kind||'task');", "pKindSet(kind||'task');window.addOpen?.(edit);")
+day_patch("pKeep=true; $('bAdd').click();","pKeep=true; try{$('bAdd').click()}finally{pKeep=false}")
+for field,initial in [('fPri','متوسط'),('pPri','مهم')]:
+    day_patch('<select id="'+field+'">','<select id="'+field+'"><option value="" selected>نامشخص</option>')
+    day_patch('<option selected>'+initial+'</option>', '<option>'+initial+'</option>')
+day_patch("cSys.clear(); $('fPri').value='متوسط'", "cSys.clear(); $('fPri').value=''")
+day_patch("$('fPri').value='متوسط'; $('fStop')", "$('fStop')")
+day_patch("$('pPri').value='مهم'", "$('pPri').value=''")
+day_patch("$('fPri').value=f.pri||'متوسط'", "$('fPri').value=f.pri||''")
+day_patch("$('pPri').value=x.pri||'مهم'", "$('pPri').value=x.pri||''")
+day_patch("</head>\n<body>", "<style>"+Path(__file__).with_name("daily_add.css").read_text(encoding="utf-8")+"</style></head>\n<body>")
 path.write_text(html[:start]+json.dumps(docs,ensure_ascii=False)+html[end:],encoding='utf-8')

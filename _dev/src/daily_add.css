@@ -1,0 +1,103 @@
+@media screen {
+#pSheet{inset:calc(var(--shellInset,0px) + 8px) 10px 9px;border:1px solid #859ab4;border-radius:13px;overflow:hidden;color:#122743;box-shadow:0 0 0 100vmax #10274470;font-size:15px;direction:rtl}
+#pSheet [hidden],#pSheet.edit :is(#bWkAdd,#weekStatus),#pSheet #pKindRow>.lb,#pSheet .wb{display:none!important}
+#pSheet .sh-top,#pSheet .sh-foot{padding:10px 20px;border-color:#acc1d9;flex:none}
+#pSheet .sh-body{padding:0 20px 16px}
+#pSheet h2{flex:1;font-size:23px}
+#pSheet :is(.target,.pattern,.tools,#pKindRow,.ruleWarn,#mismatch,#footTask){display:flex;gap:12px;align-items:center;margin:0;flex-direction:row;flex-wrap:wrap;font-weight:650}
+#pSheet :is(input:not([type=checkbox]),select){font:inherit;background:white;color:#132843;border:1px solid #93aac6;border-radius:8px;min-height:40px;padding:5px 10px;width:100%;min-width:0}
+#pSheet :is(#addDate,#pattern,#ruleSearch){width:165px;text-align:center}
+#pSheet #addDate[aria-invalid=true]{border-color:#b72020}
+#pSheet :is(button:not(.mic),.more>summary){color:#152f50;background:white;border:1px solid #899eb9;min-height:36px;font:inherit;font-weight:700;border-radius:8px;padding:5px 14px;cursor:pointer;margin:0;width:auto}
+#pSheet #pSheetX{border:none;padding:0}
+#pSheet #pKindRow{justify-content:space-between;padding:8px 0;border-bottom:1px solid #cedae9;margin-bottom:12px}
+#pSheet #pKind{background:none;border:none;padding:0;gap:15px;display:flex}
+#pSheet #pKind button{border:0;border-bottom:4px solid transparent;border-radius:0;font-size:17px;padding-inline:30px}
+#pSheet #pKind button.on{color:#006d63;border-color:#00796b}
+#pSheet :is(#openBatch,#pQuick>summary,#pAddNext){color:#00675e;border-color:#00675e}
+#pSheet #kTask{display:grid;grid-template-columns:37fr 63fr;gap:12px 20px}
+#pSheet .fld{min-width:0;margin:0 0 4px}
+#pSheet .fld label{font-size:15px;font-weight:bold;color:#122743;margin-bottom:5px}
+#pSheet .mic:not(.rec){color:#075e61;border:0;background:white}
+#pSheet .opt-empty{pointer-events:none}
+#pSheet .more{border:0;background:none;margin:0;padding:0;align-self:start;min-width:0}
+#pSheet .more>summary{width:max-content;max-width:100%;font-size:14px}
+#pSheet #pQuick>summary{margin-inline-start:auto}
+#pSheet #pQuick>summary:before{content:'ϟ  '}
+#pSheet :is(.wk,.copyday,#caseChoice,#manualReview){grid-column:1/-1}
+#pSheet .wk{border:1px solid #bacbe1;background:#fcfdff;padding:12px 14px;margin:0}
+#pSheet #wkTitle{float:right;font-size:20px;line-height:40px}
+#pSheet .pattern{justify-content:end}
+#pSheet .tools{justify-content:end;margin:6px 0;font-size:14px}
+#pSheet #pickCount{padding:6px 12px;border-radius:7px;background:#006e64;color:white}
+#pSheet .choice{display:grid;grid-template-columns:10% 29% 61%;align-items:center;min-height:41px;border-top:1px solid #c0d0e0}
+#pSheet .choice>*{padding:6px 12px;overflow-wrap:anywhere}
+#pSheet .choice input{margin:auto;accent-color:#007468;width:22px;height:22px;cursor:pointer}
+#pSheet .choice.headings{background:#dce9f8;border:none;text-align:center}
+#pSheet .picked{background:#def7ef}
+#pSheet :is(.warn,#mismatch,#manualReview){background:#fff2d6;color:#713d05}
+#pSheet :is(#manualReview,#mismatch){padding:7px 10px;border:1px solid #e8ab41;border-radius:7px;margin-top:8px}
+#pSheet #mismatch span{flex:1;min-width:200px}
+#pSheet .ruleWarn{grid-column:2/-1;font-size:14px}
+#pSheet .ruleWarn button,#pSheet #manualReview button{border:none;background:none;min-height:28px;padding:2px 6px}
+#pSheet :is(.ruleWarn,#manualReview) :is(summary,button){color:#00645e;cursor:pointer}
+#pSheet #footTask{font-size:14px}
+#pSheet #weekStatus{margin-inline-end:auto}
+#pSheet :is(#bWkAdd,#acceptDay,#bAddFault,#bAddPart){background:#006c61;color:white;border-color:#006c61}
+#pSheet #bWkAdd{order:5}
+#pSheet #bAdd{background:#173655;color:white}
+#pSheet button:disabled{background:#e2e7ee;color:#526174;border-color:#c3cedb;cursor:default}
+#pSheet .copyday{margin:0}
+@media(max-width:760px){
+ #pSheet{inset:var(--shellInset,0px) 0 0;border-radius:9px;font-size:13px}
+ #pSheet .sh-top,#pSheet .sh-foot{padding:6px 9px;flex-wrap:wrap;gap:4px}
+ #pSheet .sh-body{padding:0 9px 10px}
+ #pSheet .target{order:3;justify-content:space-between;width:100%;gap:3px}
+ #pSheet h2{font-size:20px}
+ #pSheet :is(#addDate,#pattern){width:116px;min-height:34px}
+ #pSheet #kTask{grid-template-columns:auto auto;gap:6px}
+ #pSheet #kTask>.fld{grid-column:1/-1}
+ #pSheet #pKindRow{margin-bottom:5px;gap:2px}
+ #pSheet #pKind{gap:4px}
+ #pSheet #pKind button{padding-inline:7px;font-size:14px}
+ #pSheet :is(button:not(.mic),.more>summary){font-size:12px;padding:4px 6px;min-height:33px}
+ #pSheet .wk{padding:6px}
+ #pSheet #wkTitle{font-size:15px;line-height:33px}
+ #pSheet .pattern,#pSheet .tools,#pSheet #mismatch,#pSheet .ruleWarn{gap:5px;font-size:12px}
+ #pSheet #ruleSearch{flex:1;min-width:62px;padding:3px;min-height:33px}
+ #pSheet #pickCount{padding:6px}
+ #pSheet .headings{display:none}
+ #pSheet #wkList{gap:6px;border:0;background:none;overflow:visible;margin:0}
+ #pSheet .choice:not(.headings){grid-template-columns:44px 1fr;border:1px solid #adc3db;border-radius:8px;padding:4px 0}
+ #pSheet .choice input{grid-row:1/3}
+ #pSheet .choice>*{padding:2px 5px}
+ #pSheet .choice b{font-size:14px}
+ #pSheet .ruleWarn{grid-column:1/-1;justify-content:space-evenly}
+ #pSheet .ruleWarn button,#pSheet .ruleWarn b{font-size:11px;padding:2px}
+ #pSheet #footTask{gap:5px;font-size:12px}
+ #pSheet #footTask button{flex:1;white-space:nowrap}
+ #pSheet #weekStatus,#pSheet #footTask #bWkAdd{flex-basis:100%}
+ #pSheet #bWkAdd{order:0}
+ #pSheet #mismatch span{flex-basis:100%}
+}
+}
+@media screen{
+ #pSheet #bWkAdd:disabled{background:#e2e7ee;color:#526174;border-color:#c3cedb}
+ #pSheet #kTask>.fld{min-width:0}
+ #pSheet #caseChoice{max-width:100%}
+ #pSheet .pattern{margin-bottom:5px}
+ #pSheet .tools{margin:6px 0}
+ #pSheet .ruleWarn{padding-block:3px}
+ #pSheet .choice:has(.ruleWarn){min-height:36px}
+ #pSheet .choice>span,#pSheet .choice>b{padding-block:4px}
+}
+@media screen and (max-width:760px){
+ #pSheet .sh-top{padding-block:3px}
+ #pSheet #pKindRow{padding-block:4px}
+ #pSheet #pSheetX{height:32px}
+ #pSheet #kTask{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
+ #pSheet .tools,#pSheet .ruleWarn{gap:4px}
+ #pSheet #pQuick>summary,#pSheet #pMore>summary{font-size:11px}
+ #pSheet #pQuick[open],#pSheet #pMore[open]{grid-column:1/-1}
+ #pSheet .sh-foot{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+}
