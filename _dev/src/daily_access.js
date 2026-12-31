@@ -1,12 +1,11 @@
 // Device scope is a view. Never serialize it in place of the shared day map.
 const daySync=parent.ntSync;
-const dayName='برنامه روزانه';
+let dayInvalid=false;
 const dayScopeKey=()=>JSON.stringify([daySync?.cfg?.d,daySync?.cfg?.uid,daySync?.myDept?.(),daySync?.mySees?.(),daySync?.myDevs?.(),daySync?.mySecs?.()]);
 const initialScope=dayScopeKey();
 const limitedDay=!!(daySync?.myDept?.()||daySync?.mySees?.()?.length);
 function dayVisible(){
- return !!daySync&&daySync.canSee(dayName)&&!daySync.myDevs()&&!daySync.pinLocked&&!parent.ntLocked&&
-   !daySync.cfg?.revoked&&initialScope===dayScopeKey()&&(!limitedDay||!!parent.ntDept);
+ return !dayInvalid&&parent.ntSync===daySync&&dayAvailability()==='ready'&&initialScope===dayScopeKey();
 }
 function dayWritable(){
  return dayVisible()&&daySync.state().mode==='w'&&daySync.canWriteTab(dayName);
@@ -69,12 +68,22 @@ function dayPermissions(){
  });
 }
 function checkDayScope(){
- if(dayVisible())return true;
- if(!document.getElementById('accessChanged')){
-   document.querySelectorAll('dialog[open]').forEach(x=>x.close());
-   document.body.innerHTML='<p id="accessChanged" role="alert">دسترسی تغییر کرده است. برنامه را تازه کنید.</p>';
+ if(dayInvalid)return false;
+ const state=dayAvailability();
+ if(state==='waiting'||state==='locked'){
+   dayMessage(state);
+   return false;
  }
- return false;
+ if(!dayVisible()){
+   dayInvalid=true;
+   dayDenied();
+   return false;
+ }
+ if(document.documentElement.hasAttribute('data-day-wait')){
+   dayMessage('ready');
+   dayPermissions();
+ }
+ return true;
 }
 for(const name of ['click','change','input','keydown','beforeinput','submit']){
  document.addEventListener(name,e=>{
@@ -86,5 +95,10 @@ for(const name of ['click','change','input','keydown','beforeinput','submit']){
  },true);
 }
 window.addEventListener('beforeprint',checkDayScope);
-setInterval(()=>{if(!dayVisible())checkDayScope()},500);
+// PIN updates the parent class synchronously. Poll as well for config changes.
+const lockObserver=new MutationObserver(checkDayScope);
+lockObserver.observe(parent.document.body,{attributes:true,attributeFilter:['class']});
+window.addEventListener('pagehide',()=>lockObserver.disconnect());
+window.addEventListener('pageshow',checkDayScope);
+setInterval(checkDayScope,500);
 DATA.dev=DATA.dev.filter(dayDevice);

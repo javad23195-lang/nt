@@ -270,4 +270,12 @@ day_patch("$('pPri').value='مهم'", "$('pPri').value=''")
 day_patch("$('fPri').value=f.pri||'متوسط'", "$('fPri').value=f.pri||''")
 day_patch("$('pPri').value=x.pri||'مهم'", "$('pPri').value=x.pri||''")
 day_patch("</head>\n<body>", "<style>"+Path(__file__).with_name("daily_add.css").read_text(encoding="utf-8")+"</style></head>\n<body>")
+# Defer the daily document only. The shell still owns PIN, ACL and sync.
+day_patch("</head>\n<body>", """</head>\n<body>
+<style>html[data-day-wait] body > :not(#dayWait){display:none!important}
+#dayWait,#accessChanged{padding:24px;text-align:center}</style>
+<p id="dayWait" role="status">در انتظار بررسی دسترسی…</p>
+<template id="dayTemplate">""")
+day_patch("</script></body>", "</script></template><script>\n"+
+          Path(__file__).with_name("daily_startup.js").read_text(encoding="utf-8")+"\n</script></body>")
 path.write_text(html[:start]+json.dumps(docs,ensure_ascii=False)+html[end:],encoding='utf-8')
